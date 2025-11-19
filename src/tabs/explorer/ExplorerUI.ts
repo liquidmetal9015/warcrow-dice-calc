@@ -3,7 +3,7 @@
  */
 import type { SharedServices } from '../../core/types';
 import type { ExplorerStateData } from './ExplorerState';
-import { renderDieCard, renderAggregateAnalysis } from '../../ui/rerollExplorer';
+import { renderDieCard, renderAggregateAnalysis } from './rerollExplorer';
 import {
   normalizeColor,
   getWeightsForPriorityMode,
@@ -54,7 +54,7 @@ export class ExplorerUI {
    */
   private renderDice(state: ExplorerStateData, listEl: HTMLElement, aggregateEl: HTMLElement): void {
     const facesByColor = this.services.diceData.getFaces();
-    
+
     // Calculate aggregate and individual die data
     const { aggregate, dieRolls } = this.calculateAggregate(state, facesByColor);
 
@@ -130,7 +130,7 @@ export class ExplorerUI {
     }).join('');
 
     listEl.innerHTML = cardsHTML;
-    
+
     // Attach event listeners after rendering
     this.attachDieCardEventListeners();
   }
@@ -150,7 +150,7 @@ export class ExplorerUI {
       radioInput.addEventListener('change', () => {
         const dieId = parseInt(label.getAttribute('data-die-id') || '0');
         const faceIndex = parseInt(label.getAttribute('data-face-index') || '0');
-        
+
         this.container.dispatchEvent(new CustomEvent('setDieFace', {
           detail: { dieIndex: dieId, faceIndex },
           bubbles: true
@@ -162,7 +162,7 @@ export class ExplorerUI {
     listEl.querySelectorAll('.reroll-die-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         const dieId = parseInt(btn.getAttribute('data-die-id') || '0');
-        
+
         this.container.dispatchEvent(new CustomEvent('rollDie', {
           detail: { dieIndex: dieId },
           bubbles: true

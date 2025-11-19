@@ -44,7 +44,11 @@ The application follows a **Modular Tab-Based Architecture**.
 ```
 src/
 ├── app.ts                  # Entry point
-├── core/                   # Core app logic (AppController, DiceData)
+├── constants.ts            # Global constants
+├── controllers/            # App-level controllers (AppController)
+├── core/                   # Core app logic (DiceData)
+├── domain/                 # Domain logic (Dice mechanics, policies)
+│   └── dice/               # Dice definitions and mechanics
 ├── services/               # Shared stateless services (Charts, Icons, Storage)
 ├── tabs/                   # Independent functional modules
 │   ├── base/               # Base classes (TabController, TabState)
@@ -52,9 +56,12 @@ src/
 │   ├── combat/             # Combat Tab module
 │   ├── explorer/           # Explorer Tab module
 │   └── faces/              # Faces Tab module
-├── ui/                     # Legacy/Shared UI components
-├── workers/                # Simulation web workers
-└── dice.ts                 # Core simulation logic
+├── types/                  # Shared TypeScript types
+├── ui/                     # Shared UI components and Editors
+│   ├── pipelineEditor.ts   # Pipeline editing UI
+│   └── rerollEditor.ts     # Reroll configuration UI
+├── utils/                  # Utility functions
+└── workers/                # Simulation web workers
 ```
 
 ### The Tab Pattern
@@ -92,7 +99,7 @@ Services are stateless singletons or instantiated once and passed via `SharedSer
 - **Language**: TypeScript 5.x (Strict Mode)
 - **Testing**: Vitest
 - **Linting**: ESLint
-- **Visualization**: Chart.js, Plotly
+- **Visualization**: Chart.js, Plotly (via CDN)
 
 ### Naming Conventions
 - **Classes/Types**: PascalCase (`AnalysisTab`, `DicePool`)
@@ -110,7 +117,7 @@ Services are stateless singletons or instantiated once and passed via `SharedSer
 
 Simulation is performed via **Monte Carlo** methods (typically 10,000+ iterations).
 
-- **Location**: `src/dice.ts` and `src/workers/simulation.worker.ts`.
+- **Location**: `src/domain/dice` and `src/workers/simulation.worker.ts`.
 - **Flow**:
     1.  Generate random faces for pool.
     2.  Apply Rerolls (Attacker/Defender).

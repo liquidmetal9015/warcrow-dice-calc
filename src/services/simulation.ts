@@ -48,7 +48,7 @@ export async function runAnalysis(options: AnalysisRunOptions): Promise<MonteCar
   let sumSqHits = 0, sumSqBlocks = 0, sumSqSpecials = 0;
   for (let i = 0; i < simulationCount; i++) {
     let pre: Aggregate;
-    
+
     if (hasRerolls || needsStates) {
       const result = simulateDiceRollWithRerollsAndStates(
         pool,
@@ -68,7 +68,7 @@ export async function runAnalysis(options: AnalysisRunOptions): Promise<MonteCar
     } else {
       pre = roll(pool, facesByColor, rng);
     }
-    
+
     const agg = transformAggregate ? transformAggregate(pre) : pre;
 
     results.hits[agg.hits] = (results.hits[agg.hits] || 0) + 1;
@@ -141,8 +141,8 @@ export async function runAnalysis(options: AnalysisRunOptions): Promise<MonteCar
 }
 
 export interface CombatTransforms {
-  attacker?: { transformAggregate?: (agg: Aggregate) => Aggregate; applyCombat?: (self: Aggregate, opp: Aggregate) => void };
-  defender?: { transformAggregate?: (agg: Aggregate) => Aggregate; applyCombat?: (self: Aggregate, opp: Aggregate) => void };
+  attacker?: { transformAggregate?: (agg: Aggregate) => Aggregate; applyCombat?: (self: Aggregate, opp: Aggregate, role: 'attacker' | 'defender') => void };
+  defender?: { transformAggregate?: (agg: Aggregate) => Aggregate; applyCombat?: (self: Aggregate, opp: Aggregate, role: 'attacker' | 'defender') => void };
 }
 
 export interface CombatRunOptions {
@@ -162,7 +162,7 @@ export interface CombatRunOptions {
 }
 
 export async function runCombat(options: CombatRunOptions): Promise<CombatResults> {
-  const { 
+  const {
     attackerPool, defenderPool, facesByColor, simulationCount, roll, rng = Math.random, transforms,
     attackerRepeatRollConfig, attackerRepeatDiceConfig,
     defenderRepeatRollConfig, defenderRepeatDiceConfig,
@@ -184,7 +184,7 @@ export async function runCombat(options: CombatRunOptions): Promise<CombatResult
   for (let i = 0; i < simulationCount; i++) {
     let preA: Aggregate;
     let preD: Aggregate;
-    
+
     if (attackerHasRerolls || attackerDisarmed) {
       const result = simulateDiceRollWithRerollsAndStates(
         attackerPool,
@@ -198,7 +198,7 @@ export async function runCombat(options: CombatRunOptions): Promise<CombatResult
     } else {
       preA = roll(attackerPool, facesByColor, rng);
     }
-    
+
     if (defenderHasRerolls || defenderVulnerable) {
       const result = simulateDiceRollWithRerollsAndStates(
         defenderPool,
@@ -212,12 +212,12 @@ export async function runCombat(options: CombatRunOptions): Promise<CombatResult
     } else {
       preD = roll(defenderPool, facesByColor, rng);
     }
-    
+
     const attacker = transforms?.attacker?.transformAggregate ? transforms.attacker.transformAggregate(preA) : preA;
     const defender = transforms?.defender?.transformAggregate ? transforms.defender.transformAggregate(preD) : preD;
 
-    if (transforms?.defender?.applyCombat) transforms.defender.applyCombat(defender, attacker);
-    if (transforms?.attacker?.applyCombat) transforms.attacker.applyCombat(attacker, defender);
+    if (transforms?.defender?.applyCombat) transforms.defender.applyCombat(defender, attacker, 'defender');
+    if (transforms?.attacker?.applyCombat) transforms.attacker.applyCombat(attacker, defender, 'attacker');
 
     const woundsA = Math.max(0, (attacker.hits || 0) - (defender.blocks || 0));
     const woundsD = Math.max(0, (defender.hits || 0) - (attacker.blocks || 0));

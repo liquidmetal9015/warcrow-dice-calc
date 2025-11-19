@@ -1,6 +1,6 @@
-import type { FacesByColor, Aggregate, Pool } from '../domain/dice';
-import { 
-    computePoolExpectedValue, 
+import type { FacesByColor, Aggregate, Pool } from '../../domain/dice';
+import {
+    computePoolExpectedValue,
     shouldRerollAggregate,
     computeColorExpectedValues,
     scoreDie,
@@ -8,8 +8,8 @@ import {
     getWeightsForPriorityMode,
     countSymbolsFromFace,
     normalizeColor
-} from '../domain/dice';
-import type { RepeatRollConfig, RepeatDiceConfig, DieRoll } from '../types/reroll';
+} from '../../domain/dice';
+import type { RepeatRollConfig, RepeatDiceConfig, DieRoll } from '../../types/reroll';
 
 export type ExplorerDieState = {
     id: number;
@@ -31,7 +31,7 @@ export function renderDieCard(
 ): string {
     const face = faces[die.faceIndex] as readonly string[];
     const symbols = countSymbolsFromFace(face as any);
-    
+
     // Calculate expected value for the priority symbol type
     const { expectedCount, currentCount, symbolLabel } = getExpectedAndCurrentForPriority(
         faces,
@@ -39,10 +39,10 @@ export function renderDieCard(
         priorityMode,
         countHollowAsFilled
     );
-    
+
     // Calculate performance based only on the priority symbol (not weighted score)
     const performance = currentCount - expectedCount;
-    
+
     // Create radio buttons for all 8 faces
     const faceRadios = faces.map((f, idx) => {
         const faceSymbols = countSymbolsFromFace(f as any);
@@ -54,19 +54,19 @@ export function renderDieCard(
             </label>
         `;
     }).join('');
-    
+
     // Performance indicator (bar showing worst to best)
     const performancePercent = calculatePerformancePercent(performance, expectedCount);
-    
+
     // Format priority badge text (only show if below average)
     const shouldShowPriority = rerollPriority && score < 0;
     const priorityText = shouldShowPriority ? `${rerollPriority}` : '';
-    
+
     // Get die icon and color class
     const dieIconKey = `DIE_${normalizeColor(die.color)}`;
     const dieIconGlyph = (window as any).WARCROW_ICON_MAP?.[dieIconKey] || die.color;
     const dieColorClass = `${normalizeColor(die.color).toLowerCase()}-die`;
-    
+
     return `
         <div class="die-card ${shouldShowPriority ? 'reroll-candidate' : ''}" data-die-id="${die.id}">
             <div class="die-card__header">
@@ -130,7 +130,7 @@ export function renderAggregateAnalysis(
     const expected = computePoolExpectedValue(pool, facesByColor, symbol);
     const actual = aggregate[symbol] || 0;
     const shouldReroll = shouldRerollAggregate(aggregate, repeatRollConfig.condition, pool, facesByColor);
-    
+
     // If no dice can produce this symbol, show a special message
     if (expected === 0) {
         return `
@@ -149,11 +149,11 @@ export function renderAggregateAnalysis(
             </div>
         `;
     }
-    
+
     // Visual bar showing where actual sits relative to expected
     const range = expected * 2; // rough range for visualization
     const percent = Math.max(0, Math.min(100, (actual / range) * 100));
-    
+
     return `
         <div class="aggregate-analysis">
             <h3>Full Reroll Analysis</h3>
@@ -211,7 +211,7 @@ export function renderAggregateAnalysis(
 // Helper: Render symbols using icon font
 function renderFaceSymbols(symbols: Aggregate): string {
     const parts: string[] = [];
-    
+
     // Render each symbol type using the WarcrowSymbols icon font
     if (symbols.hits > 0) {
         parts.push(`<span class="symbol-icon hit" data-symbol="HIT">${'1'.repeat(symbols.hits)}</span>`);
@@ -231,7 +231,7 @@ function renderFaceSymbols(symbols: Aggregate): string {
     if (symbols.hollowSpecials > 0) {
         parts.push(`<span class="symbol-icon hollow-special" data-symbol="HOLLOW_SPECIAL">${'6'.repeat(symbols.hollowSpecials)}</span>`);
     }
-    
+
     return parts.length > 0 ? parts.join('') : '<span class="no-symbols">—</span>';
 }
 
@@ -284,7 +284,7 @@ function getExpectedAndCurrentForPriority(
     // Determine which symbol(s) to count based on priority mode
     let symbolLabel = '';
     let currentCount = 0;
-    
+
     switch (priorityMode) {
         case 'hits':
             symbolLabel = 'Hits';
@@ -299,13 +299,13 @@ function getExpectedAndCurrentForPriority(
             currentCount = currentSymbols.specials + (countHollowAsFilled ? currentSymbols.hollowSpecials : 0);
             break;
     }
-    
+
     // Calculate expected count for this die
     let expectedCount = 0;
     for (const face of faces) {
         const symbols = countSymbolsFromFace(face as any);
         let faceValue = 0;
-        
+
         switch (priorityMode) {
             case 'hits':
                 faceValue = symbols.hits + (countHollowAsFilled ? symbols.hollowHits : 0);
@@ -317,12 +317,12 @@ function getExpectedAndCurrentForPriority(
                 faceValue = symbols.specials + (countHollowAsFilled ? symbols.hollowSpecials : 0);
                 break;
         }
-        
+
         expectedCount += faceValue;
     }
-    
+
     expectedCount /= faces.length; // Average across all faces
-    
+
     return { expectedCount, currentCount, symbolLabel };
 }
 
