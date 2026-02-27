@@ -32,9 +32,9 @@ export async function runAnalysis(options: AnalysisRunOptions): Promise<MonteCar
     vulnerable = false
   } = options;
   const results: MonteCarloResults = {
-    hits: {}, blocks: {}, specials: {}, hollowHits: {}, hollowBlocks: {}, hollowSpecials: {},
-    totalHits: {}, totalBlocks: {}, totalSpecials: {},
-    jointHitsSpecialsFilled: {}, jointBlocksSpecialsFilled: {}, jointHitsSpecialsHollow: {}, jointBlocksSpecialsHollow: {}, jointHitsSpecialsTotal: {}, jointBlocksSpecialsTotal: {},
+    hits: [], blocks: [], specials: [], hollowHits: [], hollowBlocks: [], hollowSpecials: [],
+    totalHits: [], totalBlocks: [], totalSpecials: [],
+    jointHitsSpecialsFilled: [], jointBlocksSpecialsFilled: [], jointHitsSpecialsHollow: [], jointBlocksSpecialsHollow: [], jointHitsSpecialsTotal: [], jointBlocksSpecialsTotal: [],
     expected: { hits: 0, blocks: 0, specials: 0, hollowHits: 0, hollowBlocks: 0, hollowSpecials: 0 },
     std: { hits: 0, blocks: 0, specials: 0 },
     timestamp: new Date().toLocaleTimeString(),
@@ -170,7 +170,7 @@ export async function runCombat(options: CombatRunOptions): Promise<CombatResult
     defenderVulnerable = false
   } = options;
   const results: CombatResults = {
-    woundsAttacker: {}, woundsDefender: {}, attackerSpecialsDist: {}, defenderSpecialsDist: {},
+    woundsAttacker: [], woundsDefender: [], attackerSpecialsDist: [], defenderSpecialsDist: [],
     expected: { attackerHits: 0, attackerSpecials: 0, attackerBlocks: 0, defenderHits: 0, defenderSpecials: 0, defenderBlocks: 0, woundsAttacker: 0, woundsDefender: 0 },
     attackerWinRate: 0, attackerTieRate: 0, attackerLossRate: 0,
     timestamp: new Date().toLocaleTimeString()

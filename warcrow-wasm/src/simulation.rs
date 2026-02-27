@@ -7,10 +7,11 @@ use js_sys;
 use std::collections::{BTreeMap, HashMap};
 use wasm_bindgen::prelude::*;
 
-// We use BTreeMap to serialize neatly into JS objects sorted by key, which Vite/React expects.
-pub type Distribution = BTreeMap<String, f64>;
+// We use Vec instead of BTreeMap to securely pass flat arrays cross-boundary to eliminate Wasm serialization latency.
+// An exported Rust Vec<f64> natively maps to JS Arrays containing floats, satisfying `Record<number, number>`.
+pub type Distribution = Vec<f64>;
 // Map of hit count -> map of special count -> percent
-pub type JointDistribution = BTreeMap<String, BTreeMap<String, f64>>;
+pub type JointDistribution = Vec<Vec<f64>>;
 
 type DistTracker = HashMap<u8, u32>;
 type JointTracker = HashMap<u8, HashMap<u8, u32>>;
@@ -71,21 +72,28 @@ fn inc_joint(joint: &mut JointTracker, k1: u8, k2: u8) {
 }
 
 fn finalize_dist(tracker: &DistTracker, total: f64) -> Distribution {
-    let mut dist = BTreeMap::new();
+    let max_k = tracker.keys().max().copied().unwrap_or(0) as usize;
+    let mut dist = vec![0.0; max_k + 1];
     for (&k, &v) in tracker {
-        dist.insert(k.to_string(), (v as f64 / total) * 100.0);
+        dist[k as usize] = (v as f64 / total) * 100.0;
     }
     dist
 }
 
 fn finalize_joint(tracker: &JointTracker, total: f64) -> JointDistribution {
-    let mut joint = BTreeMap::new();
-    for (&k1, inner) in tracker {
-        let mut string_inner = BTreeMap::new();
-        for (&k2, &v) in inner {
-            string_inner.insert(k2.to_string(), (v as f64 / total) * 100.0);
+    let max_k1 = tracker.keys().max().copied().unwrap_or(0) as usize;
+    let mut max_k2 = 0;
+    for inner in tracker.values() {
+        if let Some(&m) = inner.keys().max() {
+            if (m as usize) > max_k2 { max_k2 = m as usize; }
         }
-        joint.insert(k1.to_string(), string_inner);
+    }
+    
+    let mut joint = vec![vec![0.0; max_k2 + 1]; max_k1 + 1];
+    for (&k1, inner) in tracker {
+        for (&k2, &v) in inner {
+            joint[k1 as usize][k2 as usize] = (v as f64 / total) * 100.0;
+        }
     }
     joint
 }

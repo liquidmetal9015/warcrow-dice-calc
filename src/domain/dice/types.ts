@@ -15,8 +15,8 @@ export type Pool = Record<string, number>;
 export type FacesByColor = Record<string, ReadonlyArray<ReadonlyArray<SymbolKey>>>;
 export type RNG = () => number;
 
-export type Distribution = Record<number, number>;
-export type JointDistribution = Record<number, Record<number, number>>;
+export type Distribution = number[];
+export type JointDistribution = number[][];
 
 export interface AnalysisExpected {
   hits: number; blocks: number; specials: number; hollowHits: number; hollowBlocks: number; hollowSpecials: number;
