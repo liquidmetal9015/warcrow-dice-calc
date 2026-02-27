@@ -48,6 +48,114 @@ const rngFromSeed = (seed: number): RNG => {
   };
 };
 
+function unpackAnalysisResults(buffer: Float64Array): any {
+  let offset = 0;
+
+  function readDist(): number[] {
+    const len = buffer[offset++]!;
+    const dist = Array.from(buffer.subarray(offset, offset + len));
+    offset += len;
+    return dist;
+  }
+
+  function readJoint(): number[][] {
+    const rows = buffer[offset++]!;
+    const cols = buffer[offset++]!;
+    const joint: number[][] = [];
+    for (let r = 0; r < rows; r++) {
+      joint.push(Array.from(buffer.subarray(offset, offset + cols)));
+      offset += cols;
+    }
+    return joint;
+  }
+
+  const hits = readDist();
+  const blocks = readDist();
+  const specials = readDist();
+  const hollowHits = readDist();
+  const hollowBlocks = readDist();
+  const hollowSpecials = readDist();
+  const totalHits = readDist();
+  const totalBlocks = readDist();
+  const totalSpecials = readDist();
+
+  const jointHitsSpecialsFilled = readJoint();
+  const jointBlocksSpecialsFilled = readJoint();
+  const jointHitsSpecialsHollow = readJoint();
+  const jointBlocksSpecialsHollow = readJoint();
+  const jointHitsSpecialsTotal = readJoint();
+  const jointBlocksSpecialsTotal = readJoint();
+
+  const expected = {
+    hits: buffer[offset++],
+    blocks: buffer[offset++],
+    specials: buffer[offset++],
+    hollowHits: buffer[offset++],
+    hollowBlocks: buffer[offset++],
+    hollowSpecials: buffer[offset++]
+  };
+
+  const std = {
+    hits: buffer[offset++],
+    blocks: buffer[offset++],
+    specials: buffer[offset++]
+  };
+
+  let rerollStats = undefined;
+  if (buffer[offset++] === 1.0) {
+    rerollStats = {
+      fullRerollsOccurred: buffer[offset++],
+      diceRerolledCount: buffer[offset++],
+      totalRolls: buffer[offset++]
+    };
+  }
+
+  return {
+    hits, blocks, specials, hollowHits, hollowBlocks, hollowSpecials,
+    totalHits, totalBlocks, totalSpecials,
+    jointHitsSpecialsFilled, jointBlocksSpecialsFilled, jointHitsSpecialsHollow, jointBlocksSpecialsHollow, jointHitsSpecialsTotal, jointBlocksSpecialsTotal,
+    expected, std,
+    rerollStats,
+    timestamp: new Date().toLocaleTimeString()
+  };
+}
+
+function unpackCombatResults(buffer: Float64Array): any {
+  let offset = 0;
+  function readDist(): number[] {
+    const len = buffer[offset++];
+    const dist = Array.from(buffer.subarray(offset, offset + len));
+    offset += len;
+    return dist;
+  }
+
+  const woundsAttacker = readDist();
+  const woundsDefender = readDist();
+  const attackerSpecialsDist = readDist();
+  const defenderSpecialsDist = readDist();
+
+  const expected = {
+    attackerHits: buffer[offset++],
+    attackerSpecials: buffer[offset++],
+    attackerBlocks: buffer[offset++],
+    defenderHits: buffer[offset++],
+    defenderSpecials: buffer[offset++],
+    defenderBlocks: buffer[offset++],
+    woundsAttacker: buffer[offset++],
+    woundsDefender: buffer[offset++]
+  };
+
+  const attackerWinRate = buffer[offset++];
+  const attackerTieRate = buffer[offset++];
+  const attackerLossRate = buffer[offset++];
+
+  return {
+    woundsAttacker, woundsDefender, attackerSpecialsDist, defenderSpecialsDist,
+    expected, attackerWinRate, attackerTieRate, attackerLossRate,
+    timestamp: new Date().toLocaleTimeString()
+  };
+}
+
 self.onmessage = async (e: MessageEvent<InMsg & { requestId: string; seed?: number }>) => {
   const msg = e.data;
   const requestId = (msg as any).requestId;
@@ -59,7 +167,7 @@ self.onmessage = async (e: MessageEvent<InMsg & { requestId: string; seed?: numb
       let res;
       if (!pipeline) {
         const start = performance.now();
-        res = run_analysis_wasm(
+        const rawBuffer = run_analysis_wasm(
           msg.pool,
           msg.facesByColor,
           msg.simulationCount,
@@ -67,7 +175,8 @@ self.onmessage = async (e: MessageEvent<InMsg & { requestId: string; seed?: numb
           msg.repeatDiceConfig || null,
           !!msg.disarmed,
           !!msg.vulnerable
-        );
+        ) as Float64Array;
+        res = unpackAnalysisResults(rawBuffer);
         const end = performance.now();
         console.log(`[Wasm Profiler] Analysis completed ${msg.simulationCount} iterations in ${(end - start).toFixed(2)}ms`);
       } else {
@@ -97,7 +206,7 @@ self.onmessage = async (e: MessageEvent<InMsg & { requestId: string; seed?: numb
       let res;
       if (!attackerPipeline && !defenderPipeline) {
         const start = performance.now();
-        res = run_combat_wasm(
+        const rawBuffer = run_combat_wasm(
           msg.attackerPool,
           msg.defenderPool,
           msg.facesByColor,
@@ -108,7 +217,8 @@ self.onmessage = async (e: MessageEvent<InMsg & { requestId: string; seed?: numb
           msg.defenderRepeatRollConfig || null,
           msg.defenderRepeatDiceConfig || null,
           !!msg.defenderVulnerable
-        );
+        ) as Float64Array;
+        res = unpackCombatResults(rawBuffer);
         const end = performance.now();
         console.log(`[Wasm Profiler] Combat completed ${msg.simulationCount} iterations in ${(end - start).toFixed(2)}ms`);
       } else {

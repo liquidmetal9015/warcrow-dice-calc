@@ -35,6 +35,78 @@ function runAnalysisJS(pool, facesByColor, simCount) {
     return hitsExpected;
 }
 
+function unpackAnalysisResults(buffer: Float64Array): any {
+    let offset = 0;
+
+    function readDist(): number[] {
+        const len = buffer[offset++]!;
+        const dist = Array.from(buffer.subarray(offset, offset + len));
+        offset += len;
+        return dist;
+    }
+
+    function readJoint(): number[][] {
+        const rows = buffer[offset++]!;
+        const cols = buffer[offset++]!;
+        const joint: number[][] = [];
+        for (let r = 0; r < rows; r++) {
+            joint.push(Array.from(buffer.subarray(offset, offset + cols)));
+            offset += cols;
+        }
+        return joint;
+    }
+
+    const hits = readDist();
+    const blocks = readDist();
+    const specials = readDist();
+    const hollowHits = readDist();
+    const hollowBlocks = readDist();
+    const hollowSpecials = readDist();
+    const totalHits = readDist();
+    const totalBlocks = readDist();
+    const totalSpecials = readDist();
+
+    const jointHitsSpecialsFilled = readJoint();
+    const jointBlocksSpecialsFilled = readJoint();
+    const jointHitsSpecialsHollow = readJoint();
+    const jointBlocksSpecialsHollow = readJoint();
+    const jointHitsSpecialsTotal = readJoint();
+    const jointBlocksSpecialsTotal = readJoint();
+
+    const expected = {
+        hits: buffer[offset++],
+        blocks: buffer[offset++],
+        specials: buffer[offset++],
+        hollowHits: buffer[offset++],
+        hollowBlocks: buffer[offset++],
+        hollowSpecials: buffer[offset++]
+    };
+
+    const std = {
+        hits: buffer[offset++],
+        blocks: buffer[offset++],
+        specials: buffer[offset++]
+    };
+
+    let rerollStats = undefined;
+    if (buffer[offset++] === 1.0) {
+        rerollStats = {
+            fullRerollsOccurred: buffer[offset++],
+            diceRerolledCount: buffer[offset++],
+            totalRolls: buffer[offset++]
+        };
+    }
+
+    return {
+        hits, blocks, specials, hollowHits, hollowBlocks, hollowSpecials,
+        totalHits, totalBlocks, totalSpecials,
+        jointHitsSpecialsFilled, jointBlocksSpecialsFilled, jointHitsSpecialsHollow, jointBlocksSpecialsHollow, jointHitsSpecialsTotal, jointBlocksSpecialsTotal,
+        expected, std,
+        rerollStats,
+        timestamp: new Date().toLocaleTimeString()
+    };
+}
+
 async function runBenchmarks() {
     console.log("Loading Hardcoded Test Faces...");
     const facesByColor = {
@@ -70,9 +142,10 @@ async function runBenchmarks() {
 
         // 2. WebAssembly Execution (Full Payload Serialization - Vectors)
         const wasmStart = performance.now();
-        run_analysis_wasm(testPool, facesByColor, count, null, null, false, false);
+        const rawBuffer = run_analysis_wasm(testPool, facesByColor, count, null, null, false, false) as Float64Array;
+        const res = unpackAnalysisResults(rawBuffer);
         const wasmEnd = performance.now();
-        console.log(`Wasm Engine Time (Vector Serialize): ${(wasmEnd - wasmStart).toFixed(2)}ms`);
+        console.log(`Wasm Engine Time (Vector Unpack): ${(wasmEnd - wasmStart).toFixed(2)}ms`);
 
         // 3. WebAssembly Execution (Pure Math Eval)
         const wasmMathStart = performance.now();

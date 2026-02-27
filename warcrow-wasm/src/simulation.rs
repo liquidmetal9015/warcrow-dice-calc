@@ -13,8 +13,17 @@ pub type Distribution = Vec<f64>;
 // Map of hit count -> map of special count -> percent
 pub type JointDistribution = Vec<Vec<f64>>;
 
-type DistTracker = HashMap<u8, u32>;
-type JointTracker = HashMap<u8, HashMap<u8, u32>>;
+const MAX_SYMBOLS: usize = 128;
+type DistTracker = Box<[u32; MAX_SYMBOLS]>;
+type JointTracker = Box<[[u32; MAX_SYMBOLS]; MAX_SYMBOLS]>;
+
+fn new_dist() -> DistTracker {
+    vec![0u32; MAX_SYMBOLS].into_boxed_slice().try_into().unwrap()
+}
+
+fn new_joint() -> JointTracker {
+    vec![[0u32; MAX_SYMBOLS]; MAX_SYMBOLS].into_boxed_slice().try_into().unwrap()
+}
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
 #[serde(rename_all = "camelCase")]
@@ -63,42 +72,138 @@ pub struct MonteCarloResults {
 }
 
 fn inc_dist(dist: &mut DistTracker, key: u8) {
-    *dist.entry(key).or_insert(0) += 1;
+    let k = key as usize;
+    if k < MAX_SYMBOLS {
+        dist[k] += 1;
+    }
 }
 
 fn inc_joint(joint: &mut JointTracker, k1: u8, k2: u8) {
-    let inner = joint.entry(k1).or_insert_with(HashMap::new);
-    *inner.entry(k2).or_insert(0) += 1;
+    let x = k1 as usize;
+    let y = k2 as usize;
+    if x < MAX_SYMBOLS && y < MAX_SYMBOLS {
+        joint[x][y] += 1;
+    }
 }
 
 fn finalize_dist(tracker: &DistTracker, total: f64) -> Distribution {
-    let max_k = tracker.keys().max().copied().unwrap_or(0) as usize;
+    let mut max_k = 0;
+    for i in (0..MAX_SYMBOLS).rev() {
+        if tracker[i] > 0 {
+            max_k = i;
+            break;
+        }
+    }
     let mut dist = vec![0.0; max_k + 1];
-    for (&k, &v) in tracker {
-        dist[k as usize] = (v as f64 / total) * 100.0;
+    for k in 0..=max_k {
+        if tracker[k] > 0 {
+            dist[k] = (tracker[k] as f64 / total) * 100.0;
+        }
     }
     dist
 }
 
 fn finalize_joint(tracker: &JointTracker, total: f64) -> JointDistribution {
-    let max_k1 = tracker.keys().max().copied().unwrap_or(0) as usize;
+    let mut max_k1 = 0;
     let mut max_k2 = 0;
-    for inner in tracker.values() {
-        if let Some(&m) = inner.keys().max() {
-            if (m as usize) > max_k2 { max_k2 = m as usize; }
+    
+    for i in 0..MAX_SYMBOLS {
+        for j in 0..MAX_SYMBOLS {
+            if tracker[i][j] > 0 {
+                if i > max_k1 { max_k1 = i; }
+                if j > max_k2 { max_k2 = j; }
+            }
         }
     }
     
     let mut joint = vec![vec![0.0; max_k2 + 1]; max_k1 + 1];
-    for (&k1, inner) in tracker {
-        for (&k2, &v) in inner {
-            joint[k1 as usize][k2 as usize] = (v as f64 / total) * 100.0;
+    for i in 0..=max_k1 {
+        for j in 0..=max_k2 {
+            if tracker[i][j] > 0 {
+                joint[i][j] = (tracker[i][j] as f64 / total) * 100.0;
+            }
         }
     }
     joint
 }
 
-#[derive(Default)]
+fn pack_dist(dist: &[f64], out: &mut Vec<f64>) {
+    out.push(dist.len() as f64);
+    out.extend_from_slice(dist);
+}
+
+fn pack_joint(joint: &[Vec<f64>], out: &mut Vec<f64>) {
+    out.push(joint.len() as f64);
+    let cols = joint.get(0).map_or(0, |row| row.len());
+    out.push(cols as f64);
+    for row in joint {
+        out.extend_from_slice(row);
+    }
+}
+
+fn pack_analysis_results(results: &MonteCarloResults) -> Vec<f64> {
+    let mut out = Vec::with_capacity(2048);
+    pack_dist(&results.hits, &mut out);
+    pack_dist(&results.blocks, &mut out);
+    pack_dist(&results.specials, &mut out);
+    pack_dist(&results.hollow_hits, &mut out);
+    pack_dist(&results.hollow_blocks, &mut out);
+    pack_dist(&results.hollow_specials, &mut out);
+    pack_dist(&results.total_hits, &mut out);
+    pack_dist(&results.total_blocks, &mut out);
+    pack_dist(&results.total_specials, &mut out);
+    
+    pack_joint(&results.joint_hits_specials_filled, &mut out);
+    pack_joint(&results.joint_blocks_specials_filled, &mut out);
+    pack_joint(&results.joint_hits_specials_hollow, &mut out);
+    pack_joint(&results.joint_blocks_specials_hollow, &mut out);
+    pack_joint(&results.joint_hits_specials_total, &mut out);
+    pack_joint(&results.joint_blocks_specials_total, &mut out);
+    
+    out.push(results.expected.hits);
+    out.push(results.expected.blocks);
+    out.push(results.expected.specials);
+    out.push(results.expected.hollow_hits);
+    out.push(results.expected.hollow_blocks);
+    out.push(results.expected.hollow_specials);
+    
+    out.push(results.std.hits);
+    out.push(results.std.blocks);
+    out.push(results.std.specials);
+    
+    if let Some(st) = &results.reroll_stats {
+        out.push(1.0);
+        out.push(st.full_rerolls_occurred as f64);
+        out.push(st.dice_rerolled_count as f64);
+        out.push(st.total_rolls as f64);
+    } else {
+        out.push(0.0);
+    }
+    out
+}
+
+fn pack_combat_results(results: &CombatResults) -> Vec<f64> {
+    let mut out = Vec::with_capacity(1024);
+    pack_dist(&results.wounds_attacker, &mut out);
+    pack_dist(&results.wounds_defender, &mut out);
+    pack_dist(&results.attacker_specials_dist, &mut out);
+    pack_dist(&results.defender_specials_dist, &mut out);
+    
+    out.push(results.expected.attacker_hits);
+    out.push(results.expected.attacker_specials);
+    out.push(results.expected.attacker_blocks);
+    out.push(results.expected.defender_hits);
+    out.push(results.expected.defender_specials);
+    out.push(results.expected.defender_blocks);
+    out.push(results.expected.wounds_attacker);
+    out.push(results.expected.wounds_defender);
+    
+    out.push(results.attacker_win_rate);
+    out.push(results.attacker_tie_rate);
+    out.push(results.attacker_loss_rate);
+    out
+}
+
 struct AnalysisTrackers {
     hits: DistTracker,
     blocks: DistTracker,
@@ -116,6 +221,29 @@ struct AnalysisTrackers {
     joint_blocks_specials_hollow: JointTracker,
     joint_hits_specials_total: JointTracker,
     joint_blocks_specials_total: JointTracker,
+}
+
+impl Default for AnalysisTrackers {
+    fn default() -> Self {
+        Self {
+            hits: new_dist(),
+            blocks: new_dist(),
+            specials: new_dist(),
+            hollow_hits: new_dist(),
+            hollow_blocks: new_dist(),
+            hollow_specials: new_dist(),
+            total_hits: new_dist(),
+            total_blocks: new_dist(),
+            total_specials: new_dist(),
+            
+            joint_hits_specials_filled: new_joint(),
+            joint_blocks_specials_filled: new_joint(),
+            joint_hits_specials_hollow: new_joint(),
+            joint_blocks_specials_hollow: new_joint(),
+            joint_hits_specials_total: new_joint(),
+            joint_blocks_specials_total: new_joint(),
+        }
+    }
 }
 
 #[wasm_bindgen]
@@ -237,9 +365,9 @@ pub fn run_analysis_wasm(
         None => "".to_string(),
     };
     
-    let serializer = serde_wasm_bindgen::Serializer::new().serialize_maps_as_objects(true);
-    let js_res = results.serialize(&serializer)?;
-    Ok(js_res)
+    let packed = pack_analysis_results(&results);
+    let js_array = js_sys::Float64Array::from(packed.as_slice());
+    Ok(js_array.into())
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
@@ -271,12 +399,22 @@ pub struct CombatResults {
     pub timestamp: String,
 }
 
-#[derive(Default)]
 struct CombatTrackers {
     wounds_attacker: DistTracker,
     wounds_defender: DistTracker,
     attacker_specials_dist: DistTracker,
     defender_specials_dist: DistTracker,
+}
+
+impl Default for CombatTrackers {
+    fn default() -> Self {
+        Self {
+            wounds_attacker: new_dist(),
+            wounds_defender: new_dist(),
+            attacker_specials_dist: new_dist(),
+            defender_specials_dist: new_dist(),
+        }
+    }
 }
 
 #[wasm_bindgen]
@@ -362,9 +500,9 @@ pub fn run_combat_wasm(
         None => "".to_string(),
     };
     
-    let serializer = serde_wasm_bindgen::Serializer::new().serialize_maps_as_objects(true);
-    let js_res = results.serialize(&serializer)?;
-    Ok(js_res)
+    let packed = pack_combat_results(&results);
+    let js_array = js_sys::Float64Array::from(packed.as_slice());
+    Ok(js_array.into())
 }
 
 #[wasm_bindgen]
