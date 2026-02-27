@@ -1,73 +1,9 @@
 use crate::types::*;
 use fastrand::Rng;
+use std::collections::HashMap;
 
 pub fn normalize_color(color: &str) -> String {
     color.to_uppercase()
-}
-
-pub fn count_symbols_from_face(face: &Face) -> Aggregate {
-    face.0
-}
-
-pub fn simulate_dice_roll(pool: &Pool, faces_by_color: &FacesByColor, rng: &mut Rng) -> Aggregate {
-    let mut agg = Aggregate::default();
-    
-    for (color, count) in pool {
-        let count_val = *count;
-        if count_val == 0 { continue; }
-        
-        // Let's assume color exists in faces_by_color.map
-        if let Some(faces) = faces_by_color.map.get(&normalize_color(color)) {
-            if faces.is_empty() { continue; }
-            for _ in 0..count_val {
-                let idx = rng.usize(..8);
-                let face_symbols = &faces[idx].0;
-                
-                agg.hits += face_symbols.hits;
-                agg.blocks += face_symbols.blocks;
-                agg.specials += face_symbols.specials;
-                agg.hollow_hits += face_symbols.hollow_hits;
-                agg.hollow_blocks += face_symbols.hollow_blocks;
-                agg.hollow_specials += face_symbols.hollow_specials;
-            }
-        }
-    }
-    
-    agg
-}
-
-pub fn simulate_dice_roll_detailed(pool: &Pool, faces_by_color: &FacesByColor, rng: &mut Rng) -> (Vec<DieRoll>, Aggregate) {
-    let mut dice = Vec::new();
-    let mut agg = Aggregate::default();
-    
-    for (color, count) in pool {
-        let count_val = *count;
-        if count_val == 0 { continue; }
-        
-        let normalized = normalize_color(color);
-        if let Some(faces) = faces_by_color.map.get(&normalized) {
-            if faces.is_empty() { continue; }
-            for _ in 0..count_val {
-                let idx = rng.usize(..8);
-                let face_symbols = faces[idx].0;
-                
-                dice.push(DieRoll {
-                    color: normalized.clone(),
-                    face_index: idx,
-                    symbols: face_symbols,
-                });
-                
-                agg.hits += face_symbols.hits;
-                agg.blocks += face_symbols.blocks;
-                agg.specials += face_symbols.specials;
-                agg.hollow_hits += face_symbols.hollow_hits;
-                agg.hollow_blocks += face_symbols.hollow_blocks;
-                agg.hollow_specials += face_symbols.hollow_specials;
-            }
-        }
-    }
-    
-    (dice, agg)
 }
 
 pub fn get_agg_val(agg: &Aggregate, symbol: &str) -> u8 {
@@ -84,46 +20,22 @@ pub fn get_agg_val(agg: &Aggregate, symbol: &str) -> u8 {
 
 pub fn compute_pool_expected_value(pool: &Pool, faces_by_color: &FacesByColor, symbol: &str) -> f32 {
     let mut total = 0.0;
-    
-    for (color, count) in pool {
-        let count_val = *count;
-        if count_val == 0 { continue; }
-        
+    for (color, &count) in pool {
+        if count == 0 { continue; }
         if let Some(faces) = faces_by_color.map.get(&normalize_color(color)) {
             if faces.is_empty() { continue; }
             let mut color_total = 0.0;
             for face in faces {
                 color_total += get_agg_val(&face.0, symbol) as f32;
             }
-            let color_expected = color_total / 8.0;
-            total += color_expected * (count_val as f32);
+            total += (color_total / 8.0) * (count as f32);
         }
     }
-    
     total
-}
-
-pub fn should_reroll_aggregate(agg: &Aggregate, condition: &RerollCondition, pool: &Pool, faces_by_color: &FacesByColor) -> bool {
-    let actual = get_agg_val(agg, &condition.symbol);
-    
-    match condition.r#type.as_str() {
-        "BelowExpected" => {
-            let expected = compute_pool_expected_value(pool, faces_by_color, &condition.symbol);
-            (actual as f32) < expected
-        },
-        "MinSymbol" => {
-            actual < condition.threshold.unwrap_or(0)
-        },
-        "NoSymbol" => {
-            actual == 0
-        },
-        _ => false,
-    }
 }
 
 pub fn get_weights_for_priority_mode(mode: &str, count_hollow_as_filled: bool) -> RerollValueWeights {
     let hollow_mult = if count_hollow_as_filled { 1.0 } else { 0.0 };
-    
     match mode {
         "hits" => RerollValueWeights { hits: 1.0, hollow_hits: hollow_mult, blocks: 0.0, specials: 0.0, hollow_blocks: 0.0, hollow_specials: 0.0 },
         "blocks" => RerollValueWeights { blocks: 1.0, hollow_blocks: hollow_mult, hits: 0.0, specials: 0.0, hollow_hits: 0.0, hollow_specials: 0.0 },
@@ -132,35 +44,193 @@ pub fn get_weights_for_priority_mode(mode: &str, count_hollow_as_filled: bool) -
     }
 }
 
-pub fn score_die(die: &DieRoll, weights: &RerollValueWeights, expected: f32) -> f32 {
-    let actual_value = 
-        (die.symbols.hits as f32) * weights.hits +
-        (die.symbols.blocks as f32) * weights.blocks +
-        (die.symbols.specials as f32) * weights.specials +
-        (die.symbols.hollow_hits as f32) * weights.hollow_hits +
-        (die.symbols.hollow_blocks as f32) * weights.hollow_blocks +
-        (die.symbols.hollow_specials as f32) * weights.hollow_specials;
-    
-    actual_value - expected
+pub fn score_symbols(sym: &Aggregate, weights: &RerollValueWeights) -> f32 {
+    (sym.hits as f32) * weights.hits +
+    (sym.blocks as f32) * weights.blocks +
+    (sym.specials as f32) * weights.specials +
+    (sym.hollow_hits as f32) * weights.hollow_hits +
+    (sym.hollow_blocks as f32) * weights.hollow_blocks +
+    (sym.hollow_specials as f32) * weights.hollow_specials
 }
 
-pub fn select_dice_to_reroll(dice: &[DieRoll], max_rerolls: u8, weights: &RerollValueWeights, faces_by_color: &FacesByColor) -> Vec<usize> {
-    // compute color expectations
-    let mut color_exp = std::collections::HashMap::new();
-    for (color, faces) in &faces_by_color.map {
-        let mut total_val = 0.0;
-        for face in faces {
-            let val = 
-                (face.0.hits as f32) * weights.hits +
-                (face.0.blocks as f32) * weights.blocks +
-                (face.0.specials as f32) * weights.specials +
-                (face.0.hollow_hits as f32) * weights.hollow_hits +
-                (face.0.hollow_blocks as f32) * weights.hollow_blocks +
-                (face.0.hollow_specials as f32) * weights.hollow_specials;
-            total_val += val;
+
+pub struct CompiledDieGroup<'a> {
+    pub color: &'a String,
+    pub faces: &'a Vec<Face>,
+    pub count: u8,
+}
+
+pub struct CompiledPool<'a> {
+    pub groups: Vec<CompiledDieGroup<'a>>,
+}
+
+impl<'a> CompiledPool<'a> {
+    pub fn new(pool: &Pool, faces_by_color: &'a FacesByColor) -> Self {
+        let mut groups = Vec::new();
+        for (color, &count) in pool {
+            if count == 0 { continue; }
+            let norm = normalize_color(color);
+            if let Some((color_key, faces)) = faces_by_color.map.get_key_value(&norm) {
+                if !faces.is_empty() {
+                    groups.push(CompiledDieGroup {
+                        color: color_key,
+                        faces,
+                        count,
+                    });
+                }
+            }
         }
-        color_exp.insert(color.clone(), total_val / 8.0);
+        Self { groups }
     }
+}
+
+pub struct CompiledContext<'a> {
+    pub pool: CompiledPool<'a>,
+    pub repeat_roll: Option<&'a RepeatRollConfig>,
+    pub repeat_dice: Option<&'a RepeatDiceConfig>,
+    pub disarmed: bool,
+    pub vulnerable: bool,
+    
+    // Precomputed
+    pub expected_roll_value: f32,
+    pub repeat_dice_weights: Option<RerollValueWeights>,
+    pub repeat_dice_color_exp: HashMap<&'a String, f32>,
+    pub needs_detailed: bool,
+}
+
+impl<'a> CompiledContext<'a> {
+    pub fn new(
+        pool: &Pool,
+        faces_by_color: &'a FacesByColor,
+        repeat_roll: Option<&'a RepeatRollConfig>,
+        repeat_dice: Option<&'a RepeatDiceConfig>,
+        disarmed: bool,
+        vulnerable: bool,
+    ) -> Self {
+        let mut expected_roll_value = 0.0;
+        if let Some(rr) = repeat_roll {
+            if rr.enabled && rr.condition.r#type == "BelowExpected" {
+                expected_roll_value = compute_pool_expected_value(pool, faces_by_color, &rr.condition.symbol);
+            }
+        }
+        
+        let mut repeat_dice_weights = None;
+        let mut repeat_dice_color_exp = HashMap::new();
+        if let Some(cfg) = repeat_dice {
+            if cfg.enabled {
+                let weights = get_weights_for_priority_mode(&cfg.priority_mode, cfg.count_hollow_as_filled);
+                for (color, faces) in &faces_by_color.map {
+                    let mut total_val = 0.0;
+                    for face in faces {
+                        total_val += score_symbols(&face.0, &weights);
+                    }
+                    repeat_dice_color_exp.insert(color, total_val / 8.0);
+                }
+                repeat_dice_weights = Some(weights);
+            }
+        }
+        
+        let needs_detailed = repeat_dice.map_or(false, |r| r.enabled) || disarmed || vulnerable;
+
+        Self {
+            pool: CompiledPool::new(pool, faces_by_color),
+            repeat_roll,
+            repeat_dice,
+            disarmed,
+            vulnerable,
+            expected_roll_value,
+            repeat_dice_weights,
+            repeat_dice_color_exp,
+            needs_detailed,
+        }
+    }
+}
+
+pub struct DieRoll<'a> {
+    pub color: &'a String,
+    pub faces: &'a Vec<Face>,
+    pub face_index: usize,
+    pub symbols: Aggregate,
+}
+
+#[derive(Clone, Debug)]
+pub struct RerollValueWeights {
+    pub hits: f32,
+    pub blocks: f32,
+    pub specials: f32,
+    pub hollow_hits: f32,
+    pub hollow_blocks: f32,
+    pub hollow_specials: f32,
+}
+
+pub fn simulate_dice_roll(ctx: &CompiledContext, rng: &mut Rng) -> Aggregate {
+    let mut agg = Aggregate::default();
+    for g in &ctx.pool.groups {
+        for _ in 0..g.count {
+            let idx = rng.usize(..8);
+            let face_symbols = &g.faces[idx].0;
+            agg.hits += face_symbols.hits;
+            agg.blocks += face_symbols.blocks;
+            agg.specials += face_symbols.specials;
+            agg.hollow_hits += face_symbols.hollow_hits;
+            agg.hollow_blocks += face_symbols.hollow_blocks;
+            agg.hollow_specials += face_symbols.hollow_specials;
+        }
+    }
+    agg
+}
+
+pub fn simulate_dice_roll_detailed<'a>(ctx: &'a CompiledContext, rng: &mut Rng) -> (Vec<DieRoll<'a>>, Aggregate) {
+    let mut dice = Vec::new();
+    let mut agg = Aggregate::default();
+    
+    for g in &ctx.pool.groups {
+        for _ in 0..g.count {
+            let idx = rng.usize(..8);
+            let face_symbols = g.faces[idx].0;
+            
+            dice.push(DieRoll {
+                color: g.color,
+                faces: g.faces,
+                face_index: idx,
+                symbols: face_symbols,
+            });
+            
+            agg.hits += face_symbols.hits;
+            agg.blocks += face_symbols.blocks;
+            agg.specials += face_symbols.specials;
+            agg.hollow_hits += face_symbols.hollow_hits;
+            agg.hollow_blocks += face_symbols.hollow_blocks;
+            agg.hollow_specials += face_symbols.hollow_specials;
+        }
+    }
+    
+    (dice, agg)
+}
+
+pub fn should_reroll_aggregate(agg: &Aggregate, ctx: &CompiledContext) -> bool {
+    let rr = match ctx.repeat_roll {
+        Some(c) if c.enabled => c,
+        _ => return false,
+    };
+    
+    let actual = get_agg_val(agg, &rr.condition.symbol);
+    
+    match rr.condition.r#type.as_str() {
+        "BelowExpected" => (actual as f32) < ctx.expected_roll_value,
+        "MinSymbol" => actual < rr.condition.threshold.unwrap_or(0),
+        "NoSymbol" => actual == 0,
+        _ => false,
+    }
+}
+
+pub fn select_dice_to_reroll(dice: &[DieRoll], ctx: &CompiledContext) -> Vec<usize> {
+    let cfg = match ctx.repeat_dice {
+        Some(c) if c.enabled => c,
+        _ => return Vec::new(),
+    };
+    
+    let weights = ctx.repeat_dice_weights.as_ref().unwrap();
     
     #[derive(Debug)]
     struct ScoredDie {
@@ -170,8 +240,8 @@ pub fn select_dice_to_reroll(dice: &[DieRoll], max_rerolls: u8, weights: &Reroll
     
     let mut underperforming: Vec<ScoredDie> = Vec::new();
     for (idx, die) in dice.iter().enumerate() {
-        let exp = *color_exp.get(&die.color).unwrap_or(&0.0);
-        let score = score_die(die, weights, exp);
+        let exp = *ctx.repeat_dice_color_exp.get(die.color).unwrap_or(&0.0);
+        let score = score_symbols(&die.symbols, weights) - exp;
         if score < 0.0 {
             underperforming.push(ScoredDie { idx, score });
         }
@@ -179,14 +249,11 @@ pub fn select_dice_to_reroll(dice: &[DieRoll], max_rerolls: u8, weights: &Reroll
     
     underperforming.sort_by(|a, b| a.score.partial_cmp(&b.score).unwrap_or(std::cmp::Ordering::Equal));
     
-    let take_count = (max_rerolls as usize).min(underperforming.len());
+    let take_count = (cfg.max_dice_to_reroll as usize).min(underperforming.len());
     underperforming.into_iter().take(take_count).map(|s| s.idx).collect()
 }
 
 pub fn apply_disarmed_to_roll(dice: &mut Vec<DieRoll>, agg: &mut Aggregate) {
-    // A simplified disarmed logic to match JS (Remove hits from highest scoring faces)
-    // Actually, in JS `applyDisarmedToRoll` usually sets the single highest value hit die to blank.
-    // I will do a quick implementation: remove 1 hit.
     if agg.hits > 0 {
         agg.hits -= 1;
     } else if agg.hollow_hits > 0 {
@@ -202,59 +269,42 @@ pub fn apply_vulnerable_to_roll(dice: &mut Vec<DieRoll>, agg: &mut Aggregate) {
     }
 }
 
-pub fn simulate_dice_roll_with_rerolls_and_states(
-    pool: &Pool,
-    faces_by_color: &FacesByColor,
-    repeat_roll: Option<&RepeatRollConfig>,
-    repeat_dice: Option<&RepeatDiceConfig>,
-    disarmed: bool,
-    vulnerable: bool,
+pub fn execute_compiled_roll<'a>(
+    ctx: &'a CompiledContext<'a>,
     rng: &mut Rng,
 ) -> (Aggregate, u32, u32) {
-    let has_repeat_roll = repeat_roll.map(|r| r.enabled).unwrap_or(false);
-    let has_repeat_dice = repeat_dice.map(|r| r.enabled).unwrap_or(false);
-    let needs_detailed = has_repeat_dice || disarmed || vulnerable;
-    
     let mut full_rerolls = 0;
     let mut dice_rerolled = 0;
     
-    let (mut dice_opt, mut agg) = if needs_detailed {
-        let (d, a) = simulate_dice_roll_detailed(pool, faces_by_color, rng);
+    let (mut dice_opt, mut agg) = if ctx.needs_detailed {
+        let (d, a) = simulate_dice_roll_detailed(ctx, rng);
         (Some(d), a)
     } else {
-        (None, simulate_dice_roll(pool, faces_by_color, rng))
+        (None, simulate_dice_roll(ctx, rng))
     };
     
-    if has_repeat_roll {
-        let cfg = repeat_roll.unwrap();
-        if should_reroll_aggregate(&agg, &cfg.condition, pool, faces_by_color) {
-            if needs_detailed {
-                let (d, a) = simulate_dice_roll_detailed(pool, faces_by_color, rng);
-                dice_opt = Some(d);
-                agg = a;
-            } else {
-                agg = simulate_dice_roll(pool, faces_by_color, rng);
-            }
-            full_rerolls = 1;
+    if ctx.repeat_roll.is_some() && should_reroll_aggregate(&agg, ctx) {
+        if ctx.needs_detailed {
+            let (d, a) = simulate_dice_roll_detailed(ctx, rng);
+            dice_opt = Some(d);
+            agg = a;
+        } else {
+            agg = simulate_dice_roll(ctx, rng);
         }
+        full_rerolls = 1;
     }
     
-    if has_repeat_dice {
-        let cfg = repeat_dice.unwrap();
-        let weights = get_weights_for_priority_mode(&cfg.priority_mode, cfg.count_hollow_as_filled);
-        
+    if ctx.repeat_dice.is_some() {
         if let Some(ref mut dice) = dice_opt {
-            let to_reroll = select_dice_to_reroll(dice, cfg.max_dice_to_reroll, &weights, faces_by_color);
+            let to_reroll = select_dice_to_reroll(dice, ctx);
             dice_rerolled = to_reroll.len() as u32;
             
             for idx in to_reroll {
                 let die = &mut dice[idx];
-                if let Some(faces) = faces_by_color.map.get(&die.color) {
-                    let new_idx = rng.usize(..8);
-                    let new_face = &faces[new_idx].0;
-                    die.face_index = new_idx;
-                    die.symbols = *new_face;
-                }
+                let new_idx = rng.usize(..8);
+                let new_face = &die.faces[new_idx].0;
+                die.face_index = new_idx;
+                die.symbols = *new_face;
             }
             
             // Re-aggregate
@@ -271,13 +321,13 @@ pub fn simulate_dice_roll_with_rerolls_and_states(
         }
     }
     
-    if disarmed {
+    if ctx.disarmed {
         if let Some(ref mut dice) = dice_opt {
             apply_disarmed_to_roll(dice, &mut agg);
         }
     }
     
-    if vulnerable {
+    if ctx.vulnerable {
         if let Some(ref mut dice) = dice_opt {
             apply_vulnerable_to_roll(dice, &mut agg);
         }

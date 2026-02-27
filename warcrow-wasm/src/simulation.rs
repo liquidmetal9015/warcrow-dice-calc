@@ -107,16 +107,15 @@ pub fn run_analysis_wasm(
     
     let mut rng = Rng::new(); // Initialize fastrand
     
+    let ctx = CompiledContext::new(&pool, &faces, repeat_roll.as_ref(), repeat_dice.as_ref(), disarmed, vulnerable);
+    
     // Tracking variances
     let mut sum_sq_h = 0.0;
     let mut sum_sq_b = 0.0;
     let mut sum_sq_s = 0.0;
     
     for _ in 0..sim_count {
-        let (agg, full_r, dice_r) = simulate_dice_roll_with_rerolls_and_states(
-            &pool, &faces, repeat_roll.as_ref(), repeat_dice.as_ref(),
-            disarmed, vulnerable, &mut rng
-        );
+        let (agg, full_r, dice_r) = execute_compiled_roll(&ctx, &mut rng);
         
         if has_rerolls {
             if let Some(ref mut st) = results.reroll_stats {
@@ -262,9 +261,12 @@ pub fn run_combat_wasm(
     
     let mut rng = Rng::new();
     
+    let a_ctx = CompiledContext::new(&a_pool, &faces, a_rp.as_ref(), a_rd.as_ref(), a_dis, false);
+    let d_ctx = CompiledContext::new(&d_pool, &faces, d_rp.as_ref(), d_rd.as_ref(), false, d_vuln);
+    
     for _ in 0..sim_count {
-        let (a_agg, _, _) = simulate_dice_roll_with_rerolls_and_states(&a_pool, &faces, a_rp.as_ref(), a_rd.as_ref(), a_dis, false, &mut rng);
-        let (d_agg, _, _) = simulate_dice_roll_with_rerolls_and_states(&d_pool, &faces, d_rp.as_ref(), d_rd.as_ref(), false, d_vuln, &mut rng);
+        let (a_agg, _, _) = execute_compiled_roll(&a_ctx, &mut rng);
+        let (d_agg, _, _) = execute_compiled_roll(&d_ctx, &mut rng);
         
         let wounds_a = if a_agg.hits > d_agg.blocks { a_agg.hits - d_agg.blocks } else { 0 };
         let wounds_d = if d_agg.hits > a_agg.blocks { d_agg.hits - a_agg.blocks } else { 0 };

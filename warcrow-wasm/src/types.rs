@@ -99,19 +99,3 @@ pub struct RerollStats {
     pub total_rolls: u32,
 }
 
-#[derive(Clone, Debug)]
-pub struct DieRoll {
-    pub color: String,
-    pub face_index: usize,
-    pub symbols: Aggregate,
-}
-
-#[derive(Clone, Debug)]
-pub struct RerollValueWeights {
-    pub hits: f32,
-    pub blocks: f32,
-    pub specials: f32,
-    pub hollow_hits: f32,
-    pub hollow_blocks: f32,
-    pub hollow_specials: f32,
-}
