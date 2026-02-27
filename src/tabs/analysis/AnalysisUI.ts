@@ -6,6 +6,7 @@ import type { AnalysisStateData } from './AnalysisState';
 import { SymbolSummary } from './components/SymbolSummary';
 import { DistributionCharts, type ChartMode } from './components/DistributionCharts';
 import { BivariateCharts } from './components/BivariateCharts';
+import { syncDetailsSection } from '../../ui/sectionUtils';
 
 export class AnalysisUI {
   private container: HTMLElement;
@@ -239,5 +240,42 @@ export class AnalysisUI {
     if (disarmedEl) disarmedEl.checked = false;
     const vulnerableEl = this.container.querySelector('#analysis-vulnerable') as HTMLInputElement | null;
     if (vulnerableEl) vulnerableEl.checked = false;
+  }
+
+  public syncInputs(state: AnalysisStateData): void {
+    Object.entries(state.pool).forEach(([color, count]) => {
+      this.updateDiceCount(color, count);
+    });
+
+    const disarmedEl = this.container.querySelector('#analysis-disarmed') as HTMLInputElement | null;
+    if (disarmedEl) disarmedEl.checked = !!state.disarmed;
+
+    const vulnerableEl = this.container.querySelector('#analysis-vulnerable') as HTMLInputElement | null;
+    if (vulnerableEl) vulnerableEl.checked = !!state.vulnerable;
+
+    const enableRepeatRoll = this.container.querySelector('#enable-repeat-roll') as HTMLInputElement;
+    if (enableRepeatRoll) enableRepeatRoll.checked = !!state.repeatRollConfig?.enabled;
+    const condRadios = this.container.querySelectorAll(`input[name="analysis-reroll-condition"]`) as NodeListOf<HTMLInputElement>;
+    if (condRadios.length && state.repeatRollConfig) {
+      const targetValue = state.repeatRollConfig.condition.type === 'BelowExpected'
+        ? `below-expected-${state.repeatRollConfig.condition.symbol}`
+        : 'below-expected-hits';
+      condRadios.forEach(r => r.checked = (r.value === targetValue));
+    }
+
+    const enableRepeatDice = this.container.querySelector('#enable-repeat-dice') as HTMLInputElement;
+    if (enableRepeatDice) enableRepeatDice.checked = !!state.repeatDiceConfig?.enabled;
+    const maxDiceInput = this.container.querySelector('#max-dice-reroll') as HTMLInputElement;
+    if (maxDiceInput && state.repeatDiceConfig) maxDiceInput.value = String(state.repeatDiceConfig.maxDiceToReroll);
+    const hollowCheckbox = this.container.querySelector('#count-hollow-as-filled') as HTMLInputElement;
+    if (hollowCheckbox && state.repeatDiceConfig) hollowCheckbox.checked = !!state.repeatDiceConfig.countHollowAsFilled;
+    const priorityRadios = this.container.querySelectorAll(`input[name="analysis-priority-mode"]`) as NodeListOf<HTMLInputElement>;
+    if (priorityRadios.length && state.repeatDiceConfig) {
+      priorityRadios.forEach(r => r.checked = (r.value === state.repeatDiceConfig!.priorityMode));
+    }
+
+    // Enforce section open state based on enabled flags
+    syncDetailsSection(this.container, 'enable-repeat-roll');
+    syncDetailsSection(this.container, 'enable-repeat-dice');
   }
 }

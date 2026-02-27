@@ -123,7 +123,7 @@ function unpackAnalysisResults(buffer: Float64Array): any {
 function unpackCombatResults(buffer: Float64Array): any {
   let offset = 0;
   function readDist(): number[] {
-    const len = buffer[offset++];
+    const len = buffer[offset++] || 0;
     const dist = Array.from(buffer.subarray(offset, offset + len));
     offset += len;
     return dist;

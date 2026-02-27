@@ -14,21 +14,21 @@ const mockServices: SharedServices = {
 
 // Stub results
 const mockResults: MonteCarloResults = {
-  hits: { 0: 100 },
-  blocks: { 0: 100 },
-  specials: { 0: 100 },
-  hollowHits: { 0: 100 },
-  hollowBlocks: { 0: 100 },
-  hollowSpecials: { 0: 100 },
-  totalHits: { 0: 100 },
-  totalBlocks: { 0: 100 },
-  totalSpecials: { 0: 100 },
-  jointHitsSpecialsFilled: { 0: { 0: 100 } },
-  jointBlocksSpecialsFilled: { 0: { 0: 100 } },
-  jointHitsSpecialsHollow: { 0: { 0: 100 } },
-  jointBlocksSpecialsHollow: { 0: { 0: 100 } },
-  jointHitsSpecialsTotal: { 0: { 0: 100 } },
-  jointBlocksSpecialsTotal: { 0: { 0: 100 } },
+  hits: [100],
+  blocks: [100],
+  specials: [100],
+  hollowHits: [100],
+  hollowBlocks: [100],
+  hollowSpecials: [100],
+  totalHits: [100],
+  totalBlocks: [100],
+  totalSpecials: [100],
+  jointHitsSpecialsFilled: [[100]],
+  jointBlocksSpecialsFilled: [[100]],
+  jointHitsSpecialsHollow: [[100]],
+  jointBlocksSpecialsHollow: [[100]],
+  jointHitsSpecialsTotal: [[100]],
+  jointBlocksSpecialsTotal: [[100]],
   expected: {
     hits: 2.5,
     blocks: 1.0,
@@ -54,7 +54,7 @@ describe('SymbolSummary', () => {
     const dom = new JSDOM('<div id="summary"></div>');
     document = dom.window.document;
     container = document.getElementById('summary') as HTMLElement;
-    
+
     summary = new SymbolSummary(container, mockServices.icons);
   });
 
@@ -70,16 +70,16 @@ describe('SymbolSummary', () => {
 
   it('renders statistics correctly', () => {
     summary.render(mockResults);
-    
+
     // Check for expected values
     expect(container.innerHTML).toContain('2.50'); // Hits mean
     expect(container.innerHTML).toContain('0.10'); // Hits std
-    
+
     // Check for symbol labels/icons (using our mock return)
     // The component might capitalize keys or use specific labels
     // Implementation detail: it likely iterates keys like 'hits', 'blocks'
     // and calls renderIcon or uses text.
-    
+
     // Let's verify the structure generally contains the data
     const text = container.textContent || '';
     expect(text).toContain('2.50');

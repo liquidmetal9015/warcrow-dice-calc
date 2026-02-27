@@ -53,9 +53,10 @@ export class AppController {
         tabSelector.style.visibility = 'visible';
       }
 
-      // Activate initial tab
+      // Activate initial tab (restore saved tab if available)
+      const savedTab = storageService.load<TabName>('activeTab');
       const activeBtn = document.querySelector('.tab-btn.active') as HTMLElement;
-      const initialTab = (activeBtn?.dataset?.tab as TabName) || 'analysis';
+      const initialTab = savedTab || (activeBtn?.dataset?.tab as TabName) || 'analysis';
       await this.switchTab(initialTab);
 
     } catch (e) {
@@ -127,9 +128,19 @@ export class AppController {
       await newTab.initialize();
     }
 
+    // Hide all tab containers (handles HTML defaults on first load)
+    this.tabs.forEach((tab, name) => {
+      if (name !== tabName) {
+        tab.hideContainer();
+      }
+    });
+
     // Activate new tab
     newTab.activate();
     this.currentTab = tabName;
+
+    // Persist active tab
+    storageService.save('activeTab', tabName);
 
     // Update tab buttons
     this.updateTabButtons(tabName);

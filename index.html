@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -14,6 +15,7 @@
     <script src="https://cdn.jsdelivr.net/npm/chartjs-chart-matrix@2.0.1/dist/chartjs-chart-matrix.min.js"></script>
     <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
 </head>
+
 <body>
     <div class="container">
         <header class="header">
@@ -35,7 +37,7 @@
                     <div class="pool-header">
                         <h2>Dice Pool Configuration</h2>
                     </div>
-                    
+
                     <div class="dice-selector">
                         <h3>Attack Dice</h3>
                         <div class="dice-row">
@@ -102,14 +104,19 @@
 
                     <div class="pool-actions">
                         <button class="btn btn--secondary" id="reset-pool">Reset Pool</button>
+                        <button class="btn btn--outline" id="analysis-profiles-btn"
+                            style="margin-left: 8px;">Profiles</button>
                     </div>
 
-                    <div class="analysis-state-flags" style="margin-top: 8px; display: flex; flex-wrap: wrap; gap: 12px;">
-                        <label class="checkbox-label" style="display: inline-flex; align-items: center; gap: 4px; font-size: 0.9em;">
+                    <div class="analysis-state-flags"
+                        style="margin-top: 8px; display: flex; flex-wrap: wrap; gap: 12px;">
+                        <label class="checkbox-label"
+                            style="display: inline-flex; align-items: center; gap: 4px; font-size: 0.9em;">
                             <input type="checkbox" id="analysis-disarmed">
                             <span>Disarmed (cancel die with the most filled hits; then specials)</span>
                         </label>
-                        <label class="checkbox-label" style="display: inline-flex; align-items: center; gap: 4px; font-size: 0.9em;">
+                        <label class="checkbox-label"
+                            style="display: inline-flex; align-items: center; gap: 4px; font-size: 0.9em;">
                             <input type="checkbox" id="analysis-vulnerable">
                             <span>Vulnerable (cancel die with the most filled blocks; then specials)</span>
                         </label>
@@ -118,7 +125,8 @@
 
                 <!-- Repeat Roll -->
                 <details class="card" id="repeat-roll-section">
-                    <summary class="card__header" style="cursor: pointer; user-select: none; list-style: none; display: block;">
+                    <summary class="card__header"
+                        style="cursor: pointer; user-select: none; list-style: none; display: block;">
                         <div style="display: flex; align-items: center; justify-content: space-between;">
                             <h3 style="margin: 0; font-size: 1em;">Repeat Roll</h3>
                             <span style="font-size: 1.2em; color: #999; transition: transform 0.2s;">▼</span>
@@ -129,22 +137,28 @@
                             <input type="checkbox" id="enable-repeat-roll">
                             <span>Enable repeat roll</span>
                         </label>
-                        
+
                         <div id="repeat-roll-config">
-                            <p style="font-size: 0.9em; color: #666; margin: 0 0 12px 0;">Reroll entire pool once if condition met</p>
-                            
+                            <p style="font-size: 0.9em; color: #666; margin: 0 0 12px 0;">Reroll entire pool once if
+                                condition met</p>
+
                             <div style="margin-top: 12px;">
-                                <div style="font-weight: 600; font-size: 0.9em; margin-bottom: 8px; color: var(--color-text);">Condition</div>
+                                <div
+                                    style="font-weight: 600; font-size: 0.9em; margin-bottom: 8px; color: var(--color-text);">
+                                    Condition</div>
                                 <div class="segmented-control">
-                                    <input type="radio" id="condition-hits" name="analysis-reroll-condition" value="below-expected-hits" checked>
+                                    <input type="radio" id="condition-hits" name="analysis-reroll-condition"
+                                        value="below-expected-hits" checked>
                                     <label for="condition-hits">&lt; Expected Hits</label>
-                                    <input type="radio" id="condition-blocks" name="analysis-reroll-condition" value="below-expected-blocks">
+                                    <input type="radio" id="condition-blocks" name="analysis-reroll-condition"
+                                        value="below-expected-blocks">
                                     <label for="condition-blocks">&lt; Expected Blocks</label>
-                                    <input type="radio" id="condition-specials" name="analysis-reroll-condition" value="below-expected-specials">
+                                    <input type="radio" id="condition-specials" name="analysis-reroll-condition"
+                                        value="below-expected-specials">
                                     <label for="condition-specials">&lt; Expected Specials</label>
                                 </div>
                             </div>
-                            
+
                             <p class="help-text" style="margin-top: 12px;">
                                 Reroll if actual result is less than expected for your dice pool
                             </p>
@@ -154,7 +168,8 @@
 
                 <!-- Repeat Dice -->
                 <details class="card" id="repeat-dice-section" style="margin-top: 12px;">
-                    <summary class="card__header" style="cursor: pointer; user-select: none; list-style: none; display: block;">
+                    <summary class="card__header"
+                        style="cursor: pointer; user-select: none; list-style: none; display: block;">
                         <div style="display: flex; align-items: center; justify-content: space-between;">
                             <h3 style="margin: 0; font-size: 1em;">Repeat Dice</h3>
                             <span style="font-size: 1.2em; color: #999; transition: transform 0.2s;">▼</span>
@@ -165,23 +180,30 @@
                             <input type="checkbox" id="enable-repeat-dice">
                             <span>Enable repeat dice</span>
                         </label>
-                        
+
                         <div id="repeat-dice-config">
-                            <p style="font-size: 0.9em; color: #666; margin: 0 0 12px 0;">Reroll up to X worst-performing dice</p>
-                            
+                            <p style="font-size: 0.9em; color: #666; margin: 0 0 12px 0;">Reroll up to X
+                                worst-performing dice</p>
+
                             <label class="form-label">
                                 Max dice to reroll:
-                                <input type="number" id="max-dice-reroll" class="form-control" min="1" max="10" value="2" style="width: 100px;">
+                                <input type="number" id="max-dice-reroll" class="form-control" min="1" max="10"
+                                    value="2" style="width: 100px;">
                             </label>
-                            
+
                             <div style="margin-top: 12px;">
-                                <div style="font-weight: 600; font-size: 0.9em; margin-bottom: 8px; color: var(--color-text);">Priority</div>
+                                <div
+                                    style="font-weight: 600; font-size: 0.9em; margin-bottom: 8px; color: var(--color-text);">
+                                    Priority</div>
                                 <div class="segmented-control">
-                                    <input type="radio" id="priority-hits" name="analysis-priority-mode" value="hits" checked>
+                                    <input type="radio" id="priority-hits" name="analysis-priority-mode" value="hits"
+                                        checked>
                                     <label for="priority-hits">Hits</label>
-                                    <input type="radio" id="priority-blocks" name="analysis-priority-mode" value="blocks">
+                                    <input type="radio" id="priority-blocks" name="analysis-priority-mode"
+                                        value="blocks">
                                     <label for="priority-blocks">Blocks</label>
-                                    <input type="radio" id="priority-specials" name="analysis-priority-mode" value="specials">
+                                    <input type="radio" id="priority-specials" name="analysis-priority-mode"
+                                        value="specials">
                                     <label for="priority-specials">Specials</label>
                                 </div>
                             </div>
@@ -189,9 +211,10 @@
                                 <input type="checkbox" id="count-hollow-as-filled">
                                 <span>Count hollow symbols as filled</span>
                             </label>
-                            
+
                             <p class="help-text" style="margin-top: 12px;">
-                                Rerolls dice that performed below expected value for their color. Prioritizes the worst-performing dice first.
+                                Rerolls dice that performed below expected value for their color. Prioritizes the
+                                worst-performing dice first.
                             </p>
                         </div>
                     </div>
@@ -199,7 +222,8 @@
 
                 <!-- Post-processing (Analysis) - Pipeline Editor -->
                 <div class="pipeline-editor card" id="analysis-pipeline-editor">
-                    <div class="card__header" style="display:flex; align-items:center; justify-content:space-between; gap:12px;">
+                    <div class="card__header"
+                        style="display:flex; align-items:center; justify-content:space-between; gap:12px;">
                         <h2>Post-processing</h2>
                         <div class="editor-actions" style="display:flex; align-items:center; gap:8px;">
                             <select id="analysis-add-step" class="form-control form-control--sm" aria-label="Add step">
@@ -222,7 +246,7 @@
                         <h2>Probability Analysis</h2>
                         <div class="results-timestamp" id="results-timestamp"></div>
                     </div>
-                    
+
                     <div class="symbol-summary" id="symbol-summary">
                         <div class="loading-placeholder">
                             <div class="skeleton-card">
@@ -233,15 +257,17 @@
                     </div>
 
                     <!-- Distribution Viewer -->
-                <div class="chart-section" style="margin-top: 24px;">
+                    <div class="chart-section" style="margin-top: 24px;">
                         <h3>Symbol Distributions</h3>
                         <div id="analysis-charts">
                             <div class="chart-block">
                                 <div class="chart-controls">
                                     <div class="segmented-control">
-                                        <input type="radio" id="mode-hits-filled" name="analysis-mode-hits" value="filled" checked>
+                                        <input type="radio" id="mode-hits-filled" name="analysis-mode-hits"
+                                            value="filled" checked>
                                         <label for="mode-hits-filled">filled</label>
-                                        <input type="radio" id="mode-hits-hollow" name="analysis-mode-hits" value="hollow">
+                                        <input type="radio" id="mode-hits-hollow" name="analysis-mode-hits"
+                                            value="hollow">
                                         <label for="mode-hits-hollow">hollow</label>
                                         <input type="radio" id="mode-hits-both" name="analysis-mode-hits" value="both">
                                         <label for="mode-hits-both">hollow+filled</label>
@@ -255,11 +281,14 @@
                             <div class="chart-block" style="margin-top: 16px;">
                                 <div class="chart-controls">
                                     <div class="segmented-control">
-                                        <input type="radio" id="mode-blocks-filled" name="analysis-mode-blocks" value="filled" checked>
+                                        <input type="radio" id="mode-blocks-filled" name="analysis-mode-blocks"
+                                            value="filled" checked>
                                         <label for="mode-blocks-filled">filled</label>
-                                        <input type="radio" id="mode-blocks-hollow" name="analysis-mode-blocks" value="hollow">
+                                        <input type="radio" id="mode-blocks-hollow" name="analysis-mode-blocks"
+                                            value="hollow">
                                         <label for="mode-blocks-hollow">hollow</label>
-                                        <input type="radio" id="mode-blocks-both" name="analysis-mode-blocks" value="both">
+                                        <input type="radio" id="mode-blocks-both" name="analysis-mode-blocks"
+                                            value="both">
                                         <label for="mode-blocks-both">hollow+filled</label>
                                     </div>
                                 </div>
@@ -271,11 +300,14 @@
                             <div class="chart-block" style="margin-top: 16px;">
                                 <div class="chart-controls">
                                     <div class="segmented-control">
-                                        <input type="radio" id="mode-specials-filled" name="analysis-mode-specials" value="filled" checked>
+                                        <input type="radio" id="mode-specials-filled" name="analysis-mode-specials"
+                                            value="filled" checked>
                                         <label for="mode-specials-filled">filled</label>
-                                        <input type="radio" id="mode-specials-hollow" name="analysis-mode-specials" value="hollow">
+                                        <input type="radio" id="mode-specials-hollow" name="analysis-mode-specials"
+                                            value="hollow">
                                         <label for="mode-specials-hollow">hollow</label>
-                                        <input type="radio" id="mode-specials-both" name="analysis-mode-specials" value="both">
+                                        <input type="radio" id="mode-specials-both" name="analysis-mode-specials"
+                                            value="both">
                                         <label for="mode-specials-both">hollow+filled</label>
                                     </div>
                                 </div>
@@ -293,7 +325,8 @@
                             <div class="chart-block">
                                 <div class="chart-controls">
                                     <div class="segmented-control">
-                                        <input type="radio" id="mode-hs-filled" name="analysis-mode-hs" value="filled" checked>
+                                        <input type="radio" id="mode-hs-filled" name="analysis-mode-hs" value="filled"
+                                            checked>
                                         <label for="mode-hs-filled">filled</label>
                                         <input type="radio" id="mode-hs-hollow" name="analysis-mode-hs" value="hollow">
                                         <label for="mode-hs-hollow">hollow</label>
@@ -309,7 +342,8 @@
                             <div class="chart-block" style="margin-top: 16px;">
                                 <div class="chart-controls">
                                     <div class="segmented-control">
-                                        <input type="radio" id="mode-bs-filled" name="analysis-mode-bs" value="filled" checked>
+                                        <input type="radio" id="mode-bs-filled" name="analysis-mode-bs" value="filled"
+                                            checked>
                                         <label for="mode-bs-filled">filled</label>
                                         <input type="radio" id="mode-bs-hollow" name="analysis-mode-bs" value="hollow">
                                         <label for="mode-bs-hollow">hollow</label>
@@ -403,13 +437,15 @@
                                     <span>Disarmed (cancel die with the most filled hits; then specials)</span>
                                 </label>
                             </div>
-                            
+
                             <!-- Attacker Reroll Configuration -->
                             <details class="card" id="attacker-repeat-roll-section" style="margin-top: 12px;">
-                                <summary class="card__header" style="cursor: pointer; user-select: none; list-style: none; display: block;">
+                                <summary class="card__header"
+                                    style="cursor: pointer; user-select: none; list-style: none; display: block;">
                                     <div style="display: flex; align-items: center; justify-content: space-between;">
                                         <h3 style="margin: 0; font-size: 0.95em;">Repeat Roll</h3>
-                                        <span style="font-size: 1.2em; color: #999; transition: transform 0.2s;">▼</span>
+                                        <span
+                                            style="font-size: 1.2em; color: #999; transition: transform 0.2s;">▼</span>
                                     </div>
                                 </summary>
                                 <div class="card__body">
@@ -418,20 +454,27 @@
                                         <span>Enable repeat roll</span>
                                     </label>
                                     <div id="repeat-roll-config">
-                                        <p style="font-size: 0.9em; color: #666; margin: 0 0 12px 0;">Reroll entire pool once if condition met</p>
-                                        
+                                        <p style="font-size: 0.9em; color: #666; margin: 0 0 12px 0;">Reroll entire pool
+                                            once if condition met</p>
+
                                         <div style="margin-top: 12px;">
-                                            <div style="font-weight: 600; font-size: 0.9em; margin-bottom: 8px; color: var(--color-text);">Condition</div>
+                                            <div
+                                                style="font-weight: 600; font-size: 0.9em; margin-bottom: 8px; color: var(--color-text);">
+                                                Condition</div>
                                             <div class="segmented-control">
-                                                <input type="radio" id="attacker-condition-hits" name="attacker-reroll-condition" value="below-expected-hits" checked>
+                                                <input type="radio" id="attacker-condition-hits"
+                                                    name="attacker-reroll-condition" value="below-expected-hits"
+                                                    checked>
                                                 <label for="attacker-condition-hits">&lt; Expected Hits</label>
-                                                <input type="radio" id="attacker-condition-blocks" name="attacker-reroll-condition" value="below-expected-blocks">
+                                                <input type="radio" id="attacker-condition-blocks"
+                                                    name="attacker-reroll-condition" value="below-expected-blocks">
                                                 <label for="attacker-condition-blocks">&lt; Expected Blocks</label>
-                                                <input type="radio" id="attacker-condition-specials" name="attacker-reroll-condition" value="below-expected-specials">
+                                                <input type="radio" id="attacker-condition-specials"
+                                                    name="attacker-reroll-condition" value="below-expected-specials">
                                                 <label for="attacker-condition-specials">&lt; Expected Specials</label>
                                             </div>
                                         </div>
-                                        
+
                                         <p class="help-text" style="margin-top: 12px;">
                                             Reroll if actual result is less than expected for your dice pool
                                         </p>
@@ -440,10 +483,12 @@
                             </details>
 
                             <details class="card" id="attacker-repeat-dice-section" style="margin-top: 12px;">
-                                <summary class="card__header" style="cursor: pointer; user-select: none; list-style: none; display: block;">
+                                <summary class="card__header"
+                                    style="cursor: pointer; user-select: none; list-style: none; display: block;">
                                     <div style="display: flex; align-items: center; justify-content: space-between;">
                                         <h3 style="margin: 0; font-size: 0.95em;">Repeat Dice</h3>
-                                        <span style="font-size: 1.2em; color: #999; transition: transform 0.2s;">▼</span>
+                                        <span
+                                            style="font-size: 1.2em; color: #999; transition: transform 0.2s;">▼</span>
                                     </div>
                                 </summary>
                                 <div class="card__body">
@@ -452,19 +497,26 @@
                                         <span>Enable repeat dice</span>
                                     </label>
                                     <div id="repeat-dice-config">
-                                        <p style="font-size: 0.9em; color: #666; margin: 0 0 12px 0;">Reroll up to X worst-performing dice</p>
+                                        <p style="font-size: 0.9em; color: #666; margin: 0 0 12px 0;">Reroll up to X
+                                            worst-performing dice</p>
                                         <label class="form-label">
                                             Max dice to reroll:
-                                            <input type="number" id="max-dice-reroll" class="form-control" min="1" max="10" value="2" style="width: 100px;">
+                                            <input type="number" id="max-dice-reroll" class="form-control" min="1"
+                                                max="10" value="2" style="width: 100px;">
                                         </label>
                                         <div style="margin-top: 12px;">
-                                            <div style="font-weight: 600; font-size: 0.9em; margin-bottom: 8px; color: var(--color-text);">Priority</div>
+                                            <div
+                                                style="font-weight: 600; font-size: 0.9em; margin-bottom: 8px; color: var(--color-text);">
+                                                Priority</div>
                                             <div class="segmented-control">
-                                                <input type="radio" id="attacker-priority-hits" name="attacker-priority-mode" value="hits" checked>
+                                                <input type="radio" id="attacker-priority-hits"
+                                                    name="attacker-priority-mode" value="hits" checked>
                                                 <label for="attacker-priority-hits">Hits</label>
-                                                <input type="radio" id="attacker-priority-blocks" name="attacker-priority-mode" value="blocks">
+                                                <input type="radio" id="attacker-priority-blocks"
+                                                    name="attacker-priority-mode" value="blocks">
                                                 <label for="attacker-priority-blocks">Blocks</label>
-                                                <input type="radio" id="attacker-priority-specials" name="attacker-priority-mode" value="specials">
+                                                <input type="radio" id="attacker-priority-specials"
+                                                    name="attacker-priority-mode" value="specials">
                                                 <label for="attacker-priority-specials">Specials</label>
                                             </div>
                                         </div>
@@ -473,21 +525,24 @@
                                             <span>Count hollow symbols as filled</span>
                                         </label>
                                         <p class="help-text" style="margin-top: 12px;">
-                                            Rerolls dice that performed below expected value for their color. Prioritizes the worst-performing dice first.
+                                            Rerolls dice that performed below expected value for their color.
+                                            Prioritizes the worst-performing dice first.
                                         </p>
                                     </div>
                                 </div>
                             </details>
-                            
+
                             <div class="pipeline-editor card" id="attacker-pipeline-editor" style="margin-top: 12px;">
-                                <div class="card__header" style="display:flex; align-items:center; justify-content:space-between; gap:12px;">
+                                <div class="card__header"
+                                    style="display:flex; align-items:center; justify-content:space-between; gap:12px;">
                                     <h2 style="font-size: 16px;">Post-processing</h2>
                                     <div class="editor-actions" style="display:flex; align-items:center; gap:8px;">
-                            <select id="attacker-add-step" class="form-control form-control--sm" aria-label="Add step">
+                                        <select id="attacker-add-step" class="form-control form-control--sm"
+                                            aria-label="Add step">
                                             <option value="AddSymbols">Automatic symbols</option>
                                             <option value="ElitePromotion">Elite promotion</option>
                                             <option value="SwitchSymbols">Switch symbols</option>
-                                <option value="CombatSwitch">Combat switch</option>
+                                            <option value="CombatSwitch">Combat switch</option>
                                         </select>
                                         <button class="btn btn--primary btn--sm" id="attacker-add-step-btn">Add</button>
                                     </div>
@@ -569,13 +624,15 @@
                                     <span>Vulnerable (cancel die with the most filled blocks; then specials)</span>
                                 </label>
                             </div>
-                            
+
                             <!-- Defender Reroll Configuration -->
                             <details class="card" id="defender-repeat-roll-section" style="margin-top: 12px;">
-                                <summary class="card__header" style="cursor: pointer; user-select: none; list-style: none; display: block;">
+                                <summary class="card__header"
+                                    style="cursor: pointer; user-select: none; list-style: none; display: block;">
                                     <div style="display: flex; align-items: center; justify-content: space-between;">
                                         <h3 style="margin: 0; font-size: 0.95em;">Repeat Roll</h3>
-                                        <span style="font-size: 1.2em; color: #999; transition: transform 0.2s;">▼</span>
+                                        <span
+                                            style="font-size: 1.2em; color: #999; transition: transform 0.2s;">▼</span>
                                     </div>
                                 </summary>
                                 <div class="card__body">
@@ -584,20 +641,27 @@
                                         <span>Enable repeat roll</span>
                                     </label>
                                     <div id="repeat-roll-config">
-                                        <p style="font-size: 0.9em; color: #666; margin: 0 0 12px 0;">Reroll entire pool once if condition met</p>
-                                        
+                                        <p style="font-size: 0.9em; color: #666; margin: 0 0 12px 0;">Reroll entire pool
+                                            once if condition met</p>
+
                                         <div style="margin-top: 12px;">
-                                            <div style="font-weight: 600; font-size: 0.9em; margin-bottom: 8px; color: var(--color-text);">Condition</div>
+                                            <div
+                                                style="font-weight: 600; font-size: 0.9em; margin-bottom: 8px; color: var(--color-text);">
+                                                Condition</div>
                                             <div class="segmented-control">
-                                                <input type="radio" id="defender-condition-hits" name="defender-reroll-condition" value="below-expected-hits" checked>
+                                                <input type="radio" id="defender-condition-hits"
+                                                    name="defender-reroll-condition" value="below-expected-hits"
+                                                    checked>
                                                 <label for="defender-condition-hits">&lt; Expected Hits</label>
-                                                <input type="radio" id="defender-condition-blocks" name="defender-reroll-condition" value="below-expected-blocks">
+                                                <input type="radio" id="defender-condition-blocks"
+                                                    name="defender-reroll-condition" value="below-expected-blocks">
                                                 <label for="defender-condition-blocks">&lt; Expected Blocks</label>
-                                                <input type="radio" id="defender-condition-specials" name="defender-reroll-condition" value="below-expected-specials">
+                                                <input type="radio" id="defender-condition-specials"
+                                                    name="defender-reroll-condition" value="below-expected-specials">
                                                 <label for="defender-condition-specials">&lt; Expected Specials</label>
                                             </div>
                                         </div>
-                                        
+
                                         <p class="help-text" style="margin-top: 12px;">
                                             Reroll if actual result is less than expected for your dice pool
                                         </p>
@@ -606,10 +670,12 @@
                             </details>
 
                             <details class="card" id="defender-repeat-dice-section" style="margin-top: 12px;">
-                                <summary class="card__header" style="cursor: pointer; user-select: none; list-style: none; display: block;">
+                                <summary class="card__header"
+                                    style="cursor: pointer; user-select: none; list-style: none; display: block;">
                                     <div style="display: flex; align-items: center; justify-content: space-between;">
                                         <h3 style="margin: 0; font-size: 0.95em;">Repeat Dice</h3>
-                                        <span style="font-size: 1.2em; color: #999; transition: transform 0.2s;">▼</span>
+                                        <span
+                                            style="font-size: 1.2em; color: #999; transition: transform 0.2s;">▼</span>
                                     </div>
                                 </summary>
                                 <div class="card__body">
@@ -618,19 +684,26 @@
                                         <span>Enable repeat dice</span>
                                     </label>
                                     <div id="repeat-dice-config">
-                                        <p style="font-size: 0.9em; color: #666; margin: 0 0 12px 0;">Reroll up to X worst-performing dice</p>
+                                        <p style="font-size: 0.9em; color: #666; margin: 0 0 12px 0;">Reroll up to X
+                                            worst-performing dice</p>
                                         <label class="form-label">
                                             Max dice to reroll:
-                                            <input type="number" id="max-dice-reroll" class="form-control" min="1" max="10" value="2" style="width: 100px;">
+                                            <input type="number" id="max-dice-reroll" class="form-control" min="1"
+                                                max="10" value="2" style="width: 100px;">
                                         </label>
                                         <div style="margin-top: 12px;">
-                                            <div style="font-weight: 600; font-size: 0.9em; margin-bottom: 8px; color: var(--color-text);">Priority</div>
+                                            <div
+                                                style="font-weight: 600; font-size: 0.9em; margin-bottom: 8px; color: var(--color-text);">
+                                                Priority</div>
                                             <div class="segmented-control">
-                                                <input type="radio" id="defender-priority-hits" name="defender-priority-mode" value="hits" checked>
+                                                <input type="radio" id="defender-priority-hits"
+                                                    name="defender-priority-mode" value="hits" checked>
                                                 <label for="defender-priority-hits">Hits</label>
-                                                <input type="radio" id="defender-priority-blocks" name="defender-priority-mode" value="blocks">
+                                                <input type="radio" id="defender-priority-blocks"
+                                                    name="defender-priority-mode" value="blocks">
                                                 <label for="defender-priority-blocks">Blocks</label>
-                                                <input type="radio" id="defender-priority-specials" name="defender-priority-mode" value="specials">
+                                                <input type="radio" id="defender-priority-specials"
+                                                    name="defender-priority-mode" value="specials">
                                                 <label for="defender-priority-specials">Specials</label>
                                             </div>
                                         </div>
@@ -639,17 +712,20 @@
                                             <span>Count hollow symbols as filled</span>
                                         </label>
                                         <p class="help-text" style="margin-top: 12px;">
-                                            Rerolls dice that performed below expected value for their color. Prioritizes the worst-performing dice first.
+                                            Rerolls dice that performed below expected value for their color.
+                                            Prioritizes the worst-performing dice first.
                                         </p>
                                     </div>
                                 </div>
                             </details>
-                            
+
                             <div class="pipeline-editor card" id="defender-pipeline-editor" style="margin-top: 12px;">
-                                <div class="card__header" style="display:flex; align-items:center; justify-content:space-between; gap:12px;">
+                                <div class="card__header"
+                                    style="display:flex; align-items:center; justify-content:space-between; gap:12px;">
                                     <h2 style="font-size: 16px;">Post-processing</h2>
                                     <div class="editor-actions" style="display:flex; align-items:center; gap:8px;">
-                                        <select id="defender-add-step" class="form-control form-control--sm" aria-label="Add step">
+                                        <select id="defender-add-step" class="form-control form-control--sm"
+                                            aria-label="Add step">
                                             <option value="AddSymbols">Automatic symbols</option>
                                             <option value="ElitePromotion">Elite promotion</option>
                                             <option value="SwitchSymbols">Switch symbols</option>
@@ -665,6 +741,8 @@
                         </div>
                         <div class="pool-actions">
                             <button class="btn btn--secondary" id="reset-combat">Reset Combat</button>
+                            <button class="btn btn--outline" id="combat-profiles-btn"
+                                style="margin-left: 8px;">Profiles</button>
                         </div>
                     </div>
 
@@ -674,7 +752,7 @@
                             <h2>Combat Analysis</h2>
                             <div class="results-timestamp" id="combat-results-timestamp"></div>
                         </div>
-                        
+
                         <div class="combat-summary" id="combat-summary">
                             <div class="loading-placeholder">
                                 <div class="skeleton-card">
@@ -687,13 +765,16 @@
                         <div class="chart-container" style="position: relative; height: 240px; width: 100%;">
                             <canvas id="combat-wounds-attacker"></canvas>
                         </div>
-                        <div class="chart-container" style="position: relative; height: 240px; width: 100%; margin-top: 16px;">
+                        <div class="chart-container"
+                            style="position: relative; height: 240px; width: 100%; margin-top: 16px;">
                             <canvas id="combat-wounds-defender"></canvas>
                         </div>
-                        <div class="chart-container" style="position: relative; height: 240px; width: 100%; margin-top: 16px;">
+                        <div class="chart-container"
+                            style="position: relative; height: 240px; width: 100%; margin-top: 16px;">
                             <canvas id="combat-specials-attacker"></canvas>
                         </div>
-                        <div class="chart-container" style="position: relative; height: 240px; width: 100%; margin-top: 16px;">
+                        <div class="chart-container"
+                            style="position: relative; height: 240px; width: 100%; margin-top: 16px;">
                             <canvas id="combat-specials-defender"></canvas>
                         </div>
                     </div>
@@ -707,8 +788,9 @@
             <div class="tab-content hidden" id="faces-tab">
                 <div class="faces-section">
                     <h2>Dice Face Reference</h2>
-                    <p class="faces-description">Complete reference showing every face of every die with exact symbol compositions</p>
-                    
+                    <p class="faces-description">Complete reference showing every face of every die with exact symbol
+                        compositions</p>
+
                     <div class="dice-face-grid">
                         <div class="dice-face-grid"></div>
                     </div>
@@ -719,14 +801,15 @@
             <div class="tab-content hidden" id="explorer-tab">
                 <div class="explorer-section">
                     <h2>Reroll Explorer</h2>
-                    <p class="help-text">Manually roll dice and analyze which dice should be prioritized for rerolling</p>
-                    
+                    <p class="help-text">Manually roll dice and analyze which dice should be prioritized for rerolling
+                    </p>
+
                     <!-- Dice pool selector -->
                     <div class="dice-pool-section">
                         <div class="pool-header">
                             <h3>Dice Pool</h3>
                         </div>
-                        
+
                         <div class="dice-selector">
                             <div class="dice-row">
                                 <div class="dice-type" data-color="Red">
@@ -786,22 +869,25 @@
                             </div>
                         </div>
                     </div>
-                    
+
                     <!-- Reroll Objective Settings -->
                     <div class="card" style="margin-top: 16px;">
                         <div class="card__body">
                             <h3 style="margin-bottom: 12px;">Reroll Objective</h3>
                             <div class="segmented-control">
-                                <input type="radio" id="explorer-priority-hits" name="explorer-priority" value="hits" checked>
+                                <input type="radio" id="explorer-priority-hits" name="explorer-priority" value="hits"
+                                    checked>
                                 <label for="explorer-priority-hits">Priority Hits</label>
-                                
-                                <input type="radio" id="explorer-priority-blocks" name="explorer-priority" value="blocks">
+
+                                <input type="radio" id="explorer-priority-blocks" name="explorer-priority"
+                                    value="blocks">
                                 <label for="explorer-priority-blocks">Priority Blocks</label>
-                                
-                                <input type="radio" id="explorer-priority-specials" name="explorer-priority" value="specials">
+
+                                <input type="radio" id="explorer-priority-specials" name="explorer-priority"
+                                    value="specials">
                                 <label for="explorer-priority-specials">Priority Specials</label>
                             </div>
-                            
+
                             <div style="margin-top: 12px;">
                                 <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
                                     <input type="checkbox" id="explorer-count-hollow-as-filled">
@@ -810,18 +896,18 @@
                             </div>
                         </div>
                     </div>
-                    
+
                     <!-- Roll button -->
                     <div class="explorer-actions">
                         <button class="btn btn--primary" id="explorer-roll-btn">Roll Dice</button>
                         <button class="btn btn--secondary" id="explorer-clear-btn">Clear Pool</button>
                     </div>
-                    
+
                     <!-- Aggregate analysis section -->
                     <div id="explorer-aggregate-section" class="card" style="display: none;">
                         <!-- Shows aggregate results and full reroll recommendation -->
                     </div>
-                    
+
                     <!-- Dice cards list -->
                     <div id="explorer-dice-list" class="explorer-dice-list">
                         <!-- Dynamic die cards rendered here -->
@@ -832,24 +918,25 @@
     </div>
 
     <script>
-      // Single source of truth for WarcrowSymbols glyph mappings
-      window.WARCROW_ICON_MAP = {
-        'HIT': '1',
-        'HOLLOW_HIT': '2',
-        'BLOCK': '3',
-        'HOLLOW_BLOCK': '4',
-        'SPECIAL': '5',
-        'HOLLOW_SPECIAL': '6',
-        'DIE_BLACK': '7',
-        'DIE_BLUE': '8',
-        'DIE_GREEN': '9',
-        'DIE_YELLOW': '0',
-        'DIE_ORANGE': 'q',
-        'DIE_RED': 'w',
-        'STRESS': 'f',
-        'WOUND': 'L'
-      };
+        // Single source of truth for WarcrowSymbols glyph mappings
+        window.WARCROW_ICON_MAP = {
+            'HIT': '1',
+            'HOLLOW_HIT': '2',
+            'BLOCK': '3',
+            'HOLLOW_BLOCK': '4',
+            'SPECIAL': '5',
+            'HOLLOW_SPECIAL': '6',
+            'DIE_BLACK': '7',
+            'DIE_BLUE': '8',
+            'DIE_GREEN': '9',
+            'DIE_YELLOW': '0',
+            'DIE_ORANGE': 'q',
+            'DIE_RED': 'w',
+            'STRESS': 'f',
+            'WOUND': 'L'
+        };
     </script>
     <script type="module" src="/src/app.ts"></script>
 </body>
+
 </html>

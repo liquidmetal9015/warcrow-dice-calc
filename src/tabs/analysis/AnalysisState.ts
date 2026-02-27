@@ -159,5 +159,21 @@ export class AnalysisState extends TabState<AnalysisStateData> {
   isSimulating(): boolean {
     return this.state.isSimulating;
   }
+
+  hydrate(data: Partial<AnalysisStateData>): void {
+    const changes: Partial<AnalysisStateData> = {};
+    if (data.pool) changes.pool = data.pool;
+    if (data.pipeline) changes.pipeline = data.pipeline;
+    if (data.repeatRollConfig) changes.repeatRollConfig = data.repeatRollConfig;
+    if (data.repeatDiceConfig) changes.repeatDiceConfig = data.repeatDiceConfig;
+    if (data.disarmed !== undefined) changes.disarmed = data.disarmed;
+    if (data.vulnerable !== undefined) changes.vulnerable = data.vulnerable;
+
+    changes.resultsOutdated = true;
+    changes.lastResults = null;
+    changes.isSimulating = false;
+
+    this.updateState(changes);
+  }
 }
 

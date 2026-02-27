@@ -9,14 +9,19 @@ import { CombatUI } from './CombatUI';
 import { DEFAULT_SIMULATION_COUNT, DEFAULT_DEBOUNCE_MS } from '../../constants';
 import type { Pipeline } from '../../pipeline';
 import type { RepeatRollConfig, RepeatDiceConfig } from '../../types/reroll';
-import { initializePipelineEditor } from '../../ui/pipelineEditorIntegration';
+import { initializePipelineEditor, updatePipelineUI } from '../../ui/pipelineEditorIntegration';
 import { initializeRepeatRollUI, initializeRepeatDiceUI } from '../../ui/rerollEditorIntegration';
+import { persistenceService } from '../../services/StatePersistenceService';
+import { serializeCombatState, deserializeCombatState, type SerializedCombatState } from '../../services/appStateSerialization';
+import { SavedProfilesModal } from '../../ui/SavedProfilesModal';
+
 
 export class CombatTab extends TabController {
   private state: CombatState;
   private ui: CombatUI;
   private debounceTimeout: number | null = null;
   private pendingRun: boolean = false;
+  private profilesModal!: SavedProfilesModal;
 
   constructor(container: HTMLElement, services: SharedServices) {
     super(container, services);
@@ -25,9 +30,30 @@ export class CombatTab extends TabController {
   }
 
   protected async onInitialize(): Promise<void> {
+    // Load autosave if exists
+    let hasAutoSave = false;
+    const autoSaved = persistenceService.loadAutoSave<SerializedCombatState>('combat');
+    if (autoSaved) {
+      try {
+        const deserialized = deserializeCombatState(autoSaved);
+        this.state.hydrate(deserialized);
+        hasAutoSave = true;
+      } catch (e) {
+        console.error('[CombatTab] Failed to load autosave:', e);
+      }
+    }
+
     // Subscribe to state changes
     this.state.subscribe((state) => {
       this.ui.render(state);
+
+      // Auto-save state
+      try {
+        const serialized = serializeCombatState(state);
+        persistenceService.autoSave('combat', serialized);
+      } catch (e) {
+        console.error('[CombatTab] Failed to autosave:', e);
+      }
     });
 
     // Initialize pipeline editors
@@ -60,8 +86,36 @@ export class CombatTab extends TabController {
     // Bind UI events
     this.bindEvents();
 
+    // Initialize Profiles Modal
+    this.profilesModal = new SavedProfilesModal(
+      'combat',
+      () => serializeCombatState(this.state.getState()),
+      (data) => {
+        try {
+          const deserialized = deserializeCombatState(data);
+          this.state.hydrate(deserialized);
+          this.ui.syncInputs(this.state.getState());
+          updatePipelineUI('attacker', this.state.getAttackerPipeline(), (p) => {
+            this.state.updateAttackerPipeline(p);
+          });
+          updatePipelineUI('defender', this.state.getDefenderPipeline(), (p) => {
+            this.state.updateDefenderPipeline(p);
+          });
+          this.scheduleSimulation();
+        } catch (e) {
+          console.error('[CombatTab] Failed to load profile:', e);
+        }
+      }
+    );
+
     // Initial render
     this.ui.render(this.state.getState());
+    this.ui.syncInputs(this.state.getState());
+
+    // Trigger simulation if we loaded saved state
+    if (hasAutoSave) {
+      this.scheduleSimulation();
+    }
   }
 
   protected onActivate(): void {
@@ -111,6 +165,12 @@ export class CombatTab extends TabController {
     // Reset button
     const resetBtn = this.container.querySelector('#reset-combat');
     resetBtn?.addEventListener('click', () => this.handleReset());
+
+    // Profiles button
+    const profilesBtn = this.container.querySelector('#combat-profiles-btn');
+    profilesBtn?.addEventListener('click', () => {
+      this.profilesModal.open();
+    });
   }
 
   /**
@@ -158,7 +218,7 @@ export class CombatTab extends TabController {
     const resetRerollUI = (prefix: string) => {
       const enableRepeatRoll = this.container.querySelector(`#${prefix}-repeat-roll-section #enable-repeat-roll`) as HTMLInputElement;
       const enableRepeatDice = this.container.querySelector(`#${prefix}-repeat-dice-section #enable-repeat-dice`) as HTMLInputElement;
-      
+
       if (enableRepeatRoll) {
         enableRepeatRoll.checked = false;
         enableRepeatRoll.dispatchEvent(new Event('change'));
@@ -177,6 +237,9 @@ export class CombatTab extends TabController {
     if (attackerDisarmedEl) attackerDisarmedEl.checked = false;
     const defenderVulnerableEl = this.container.querySelector('#defender-vulnerable') as HTMLInputElement | null;
     if (defenderVulnerableEl) defenderVulnerableEl.checked = false;
+
+    updatePipelineUI('attacker', this.state.getAttackerPipeline(), (p) => this.state.updateAttackerPipeline(p));
+    updatePipelineUI('defender', this.state.getDefenderPipeline(), (p) => this.state.updateDefenderPipeline(p));
   }
 
   /**

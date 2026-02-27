@@ -9,14 +9,19 @@ import { AnalysisUI } from './AnalysisUI';
 import { DEFAULT_SIMULATION_COUNT, DEFAULT_DEBOUNCE_MS } from '../../constants';
 import type { Pipeline } from '../../pipeline';
 import type { RepeatRollConfig, RepeatDiceConfig } from '../../types/reroll';
-import { initializePipelineEditor } from '../../ui/pipelineEditorIntegration';
+import { initializePipelineEditor, updatePipelineUI } from '../../ui/pipelineEditorIntegration';
 import { initializeRepeatRollUI, initializeRepeatDiceUI } from '../../ui/rerollEditorIntegration';
+import { persistenceService } from '../../services/StatePersistenceService';
+import { serializeAnalysisState, deserializeAnalysisState, type SerializedAnalysisState } from '../../services/appStateSerialization';
+import { SavedProfilesModal } from '../../ui/SavedProfilesModal';
+
 
 export class AnalysisTab extends TabController {
   private state: AnalysisState;
   private ui: AnalysisUI;
   private debounceTimeout: number | null = null;
   private pendingRun: boolean = false;
+  private profilesModal!: SavedProfilesModal;
 
   constructor(container: HTMLElement, services: SharedServices) {
     super(container, services);
@@ -25,9 +30,30 @@ export class AnalysisTab extends TabController {
   }
 
   protected async onInitialize(): Promise<void> {
+    // Load autosave if exists
+    let hasAutoSave = false;
+    const autoSaved = persistenceService.loadAutoSave<SerializedAnalysisState>('analysis');
+    if (autoSaved) {
+      try {
+        const deserialized = deserializeAnalysisState(autoSaved);
+        this.state.hydrate(deserialized);
+        hasAutoSave = true;
+      } catch (e) {
+        console.error('[AnalysisTab] Failed to load autosave:', e);
+      }
+    }
+
     // Subscribe to state changes
     this.state.subscribe((state) => {
       this.ui.render(state);
+
+      // Auto-save state
+      try {
+        const serialized = serializeAnalysisState(state);
+        persistenceService.autoSave('analysis', serialized);
+      } catch (e) {
+        console.error('[AnalysisTab] Failed to autosave:', e);
+      }
     });
 
     // Initialize pipeline editor
@@ -47,8 +73,33 @@ export class AnalysisTab extends TabController {
     // Bind UI events
     this.bindEvents();
 
+    // Initialize Profiles Modal
+    this.profilesModal = new SavedProfilesModal(
+      'analysis',
+      () => serializeAnalysisState(this.state.getState()),
+      (data) => {
+        try {
+          const deserialized = deserializeAnalysisState(data);
+          this.state.hydrate(deserialized);
+          this.ui.syncInputs(this.state.getState());
+          updatePipelineUI('analysis', this.state.getPipeline(), (p) => {
+            this.state.updatePipeline(p);
+          });
+          this.scheduleSimulation();
+        } catch (e) {
+          console.error('[AnalysisTab] Failed to load profile:', e);
+        }
+      }
+    );
+
     // Initial render
     this.ui.render(this.state.getState());
+    this.ui.syncInputs(this.state.getState());
+
+    // Trigger simulation if we loaded saved state
+    if (hasAutoSave) {
+      this.scheduleSimulation();
+    }
   }
 
   protected onActivate(): void {
@@ -76,25 +127,30 @@ export class AnalysisTab extends TabController {
    */
   private bindEvents(): void {
     this.ui.bindDiceAdjust((type, isPlus) => {
-        const currentCount = this.state.getPool()[type as keyof DicePool] || 0;
-        const newCount = Math.max(0, currentCount + (isPlus ? 1 : -1));
-        this.state.setDiceCount(type as keyof DicePool, newCount);
-        // We can let the state subscription update the UI, or do optimistic update.
-        // The original code updated UI textContent manually for responsiveness.
-        this.ui.updateDiceCount(type, newCount);
-        this.scheduleSimulation();
+      const currentCount = this.state.getPool()[type as keyof DicePool] || 0;
+      const newCount = Math.max(0, currentCount + (isPlus ? 1 : -1));
+      this.state.setDiceCount(type as keyof DicePool, newCount);
+      // We can let the state subscription update the UI, or do optimistic update.
+      // The original code updated UI textContent manually for responsiveness.
+      this.ui.updateDiceCount(type, newCount);
+      this.scheduleSimulation();
     });
 
     this.ui.bindReset(() => this.handleReset());
 
     this.ui.bindStateChange((type, value) => {
-        if (type === 'disarmed') this.state.setDisarmed(value);
-        if (type === 'vulnerable') this.state.setVulnerable(value);
-        this.scheduleSimulation();
+      if (type === 'disarmed') this.state.setDisarmed(value);
+      if (type === 'vulnerable') this.state.setVulnerable(value);
+      this.scheduleSimulation();
     });
 
     this.ui.bindChartModeChange(() => {
-        this.renderChartsWithCurrentResults();
+      this.renderChartsWithCurrentResults();
+    });
+
+    const profilesBtn = this.container.querySelector('#analysis-profiles-btn');
+    profilesBtn?.addEventListener('click', () => {
+      this.profilesModal.open();
     });
   }
 
@@ -104,6 +160,8 @@ export class AnalysisTab extends TabController {
   private handleReset(): void {
     this.state.resetPool();
     this.ui.resetUI();
+    updatePipelineUI('analysis', this.state.getPipeline(), (p) => this.state.updatePipeline(p));
+    this.scheduleSimulation();
   }
 
   /**

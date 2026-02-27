@@ -20,10 +20,8 @@ export function initializePipelineEditor(
   pipeline: Pipeline,
   onChange: (pipeline: Pipeline) => void
 ): void {
-  // Load pipeline from storage if available
-  loadPipelineFromStorage(scope, pipeline);
-
   // Render the editor
+
   renderPipelineEditor(
     scope,
     pipeline,
@@ -40,8 +38,23 @@ export function initializePipelineEditor(
   setupAddStepButton(scope, pipeline, onChange);
 }
 
+export function updatePipelineUI(
+  scope: PipelineScope,
+  pipeline: Pipeline,
+  onChange: (pipeline: Pipeline) => void
+): void {
+  renderPipelineEditor(
+    scope,
+    pipeline,
+    (key, fallback) => iconService.renderIcon(key as any, fallback),
+    (updatedScope) => {
+      onChange(pipeline);
+    }
+  );
+}
+
 /**
- * Load pipeline from localStorage
+ * Load pipeline from localStorage (legacy, disabled to favor StatePersistenceService)
  */
 function loadPipelineFromStorage(scope: PipelineScope, pipeline: Pipeline): void {
   try {
@@ -74,9 +87,9 @@ function loadPipelineFromStorage(scope: PipelineScope, pipeline: Pipeline): void
           max: s.max as number | null | undefined,
           costParts: Array.isArray(s.costParts) && s.costParts.length
             ? s.costParts.slice(0, 2).map((p) => ({
-                symbol: p.symbol,
-                units: Math.max(1, (p.units | 0))
-              }))
+              symbol: p.symbol,
+              units: Math.max(1, (p.units | 0))
+            }))
             : undefined
         };
         return Object.assign(new CombatSwitchStep(s.id, s.enabled, cfg), {});
@@ -93,31 +106,27 @@ function loadPipelineFromStorage(scope: PipelineScope, pipeline: Pipeline): void
 }
 
 /**
- * Save pipeline to localStorage
+ * Save pipeline to localStorage (legacy, disabled to favor StatePersistenceService)
  */
 function savePipelineToStorage(scope: PipelineScope, pipeline: Pipeline): void {
-  try {
-    const serializable = pipeline.steps.map((s: any) => ({
-      type: s.type,
-      id: s.id,
-      enabled: !!s.enabled,
-      delta: s.delta,
-      symbols: s.symbols,
-      from: s.from,
-      fromParts: s.fromParts,
-      to: s.to,
-      ratio: s.ratio,
-      max: s.max,
-      costSymbol: s.costSymbol,
-      costCount: s.costCount,
-      costParts: s.costParts,
-      selfDelta: s.selfDelta,
-      oppDelta: s.oppDelta
-    }));
-    storageService.save(`pipeline:${scope}`, serializable);
-  } catch (e) {
-    console.error(`Failed to persist pipeline (${scope})`, e);
-  }
+
+  const serializable = pipeline.steps.map((s: any) => ({
+    type: s.type,
+    id: s.id,
+    enabled: !!s.enabled,
+    delta: s.delta,
+    symbols: s.symbols,
+    from: s.from,
+    fromParts: s.fromParts,
+    to: s.to,
+    ratio: s.ratio,
+    max: s.max,
+    costSymbol: s.costSymbol,
+    costCount: s.costCount,
+    costParts: s.costParts,
+    selfDelta: s.selfDelta,
+    oppDelta: s.oppDelta
+  }));
 }
 
 /**

@@ -182,5 +182,25 @@ export class CombatState extends TabState<CombatStateData> {
   isSimulating(): boolean {
     return this.state.isSimulating;
   }
+
+  hydrate(data: Partial<CombatStateData>): void {
+    const changes: Partial<CombatStateData> = {};
+    if (data.attackerPool) changes.attackerPool = data.attackerPool;
+    if (data.defenderPool) changes.defenderPool = data.defenderPool;
+    if (data.attackerPipeline) changes.attackerPipeline = data.attackerPipeline;
+    if (data.defenderPipeline) changes.defenderPipeline = data.defenderPipeline;
+    if (data.attackerDisarmed !== undefined) changes.attackerDisarmed = data.attackerDisarmed;
+    if (data.defenderVulnerable !== undefined) changes.defenderVulnerable = data.defenderVulnerable;
+    if (data.attackerRepeatRollConfig) changes.attackerRepeatRollConfig = data.attackerRepeatRollConfig;
+    if (data.attackerRepeatDiceConfig) changes.attackerRepeatDiceConfig = data.attackerRepeatDiceConfig;
+    if (data.defenderRepeatRollConfig) changes.defenderRepeatRollConfig = data.defenderRepeatRollConfig;
+    if (data.defenderRepeatDiceConfig) changes.defenderRepeatDiceConfig = data.defenderRepeatDiceConfig;
+
+    changes.resultsOutdated = true;
+    changes.lastResults = null;
+    changes.isSimulating = false;
+
+    this.updateState(changes);
+  }
 }
 

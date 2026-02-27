@@ -88,6 +88,13 @@ export abstract class TabController implements TabLifecycle, IDisposable {
   }
 
   /**
+   * Force-hide the container element (used by AppController to clear HTML defaults)
+   */
+  hideContainer(): void {
+    this.container.classList.add('hidden');
+  }
+
+  /**
    * Cleanup and dispose resources
    */
   dispose(): void {
