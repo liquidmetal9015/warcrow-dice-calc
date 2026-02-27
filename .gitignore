@@ -48,3 +48,10 @@ package.tmp.json
 # Merge/patch artifacts
 *.orig
 *.rej
+
+# Rust / Wasm Build
+target/
+pkg/
+
+# Temp / Agent
+ai-temp/
