@@ -4,13 +4,16 @@ use fastrand::Rng;
 use serde::{Deserialize, Serialize};
 use serde_wasm_bindgen;
 use js_sys;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use wasm_bindgen::prelude::*;
 
 // We use BTreeMap to serialize neatly into JS objects sorted by key, which Vite/React expects.
 pub type Distribution = BTreeMap<String, f64>;
 // Map of hit count -> map of special count -> percent
 pub type JointDistribution = BTreeMap<String, BTreeMap<String, f64>>;
+
+type DistTracker = HashMap<u8, u32>;
+type JointTracker = HashMap<u8, HashMap<u8, u32>>;
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
 #[serde(rename_all = "camelCase")]
@@ -58,27 +61,53 @@ pub struct MonteCarloResults {
     pub reroll_stats: Option<RerollStats>,
 }
 
-fn inc_dist(dist: &mut Distribution, key: u8) {
-    *dist.entry(key.to_string()).or_insert(0.0) += 1.0;
+fn inc_dist(dist: &mut DistTracker, key: u8) {
+    *dist.entry(key).or_insert(0) += 1;
 }
 
-fn inc_joint(joint: &mut JointDistribution, k1: u8, k2: u8) {
-    let inner = joint.entry(k1.to_string()).or_insert_with(BTreeMap::new);
-    *inner.entry(k2.to_string()).or_insert(0.0) += 1.0;
+fn inc_joint(joint: &mut JointTracker, k1: u8, k2: u8) {
+    let inner = joint.entry(k1).or_insert_with(HashMap::new);
+    *inner.entry(k2).or_insert(0) += 1;
 }
 
-fn normalize_dist(dist: &mut Distribution, total: f64) {
-    for val in dist.values_mut() {
-        *val = (*val / total) * 100.0;
+fn finalize_dist(tracker: &DistTracker, total: f64) -> Distribution {
+    let mut dist = BTreeMap::new();
+    for (&k, &v) in tracker {
+        dist.insert(k.to_string(), (v as f64 / total) * 100.0);
     }
+    dist
 }
 
-fn normalize_joint(joint: &mut JointDistribution, total: f64) {
-    for inner in joint.values_mut() {
-        for val in inner.values_mut() {
-            *val = (*val / total) * 100.0;
+fn finalize_joint(tracker: &JointTracker, total: f64) -> JointDistribution {
+    let mut joint = BTreeMap::new();
+    for (&k1, inner) in tracker {
+        let mut string_inner = BTreeMap::new();
+        for (&k2, &v) in inner {
+            string_inner.insert(k2.to_string(), (v as f64 / total) * 100.0);
         }
+        joint.insert(k1.to_string(), string_inner);
     }
+    joint
+}
+
+#[derive(Default)]
+struct AnalysisTrackers {
+    hits: DistTracker,
+    blocks: DistTracker,
+    specials: DistTracker,
+    hollow_hits: DistTracker,
+    hollow_blocks: DistTracker,
+    hollow_specials: DistTracker,
+    total_hits: DistTracker,
+    total_blocks: DistTracker,
+    total_specials: DistTracker,
+    
+    joint_hits_specials_filled: JointTracker,
+    joint_blocks_specials_filled: JointTracker,
+    joint_hits_specials_hollow: JointTracker,
+    joint_blocks_specials_hollow: JointTracker,
+    joint_hits_specials_total: JointTracker,
+    joint_blocks_specials_total: JointTracker,
 }
 
 #[wasm_bindgen]
@@ -92,7 +121,6 @@ pub fn run_analysis_wasm(
     vulnerable: bool,
 ) -> Result<JsValue, JsValue> {
     
-    // Parse configs from JS
     let pool: Pool = serde_wasm_bindgen::from_value(pool_val)?;
     let faces_orig: FacesByColorOriginal = serde_wasm_bindgen::from_value(faces_by_color_val)?;
     let faces = FacesByColor::from_original(&faces_orig);
@@ -105,11 +133,11 @@ pub fn run_analysis_wasm(
     
     let has_rerolls = repeat_roll.as_ref().map_or(false, |r| r.enabled) || repeat_dice.as_ref().map_or(false, |r| r.enabled);
     
-    let mut rng = Rng::new(); // Initialize fastrand
-    
+    let mut rng = Rng::new();
     let ctx = CompiledContext::new(&pool, &faces, repeat_roll.as_ref(), repeat_dice.as_ref(), disarmed, vulnerable);
     
-    // Tracking variances
+    let mut tr = AnalysisTrackers::default();
+    
     let mut sum_sq_h = 0.0;
     let mut sum_sq_b = 0.0;
     let mut sum_sq_s = 0.0;
@@ -125,27 +153,27 @@ pub fn run_analysis_wasm(
             }
         }
         
-        inc_dist(&mut results.hits, agg.hits);
-        inc_dist(&mut results.blocks, agg.blocks);
-        inc_dist(&mut results.specials, agg.specials);
-        inc_dist(&mut results.hollow_hits, agg.hollow_hits);
-        inc_dist(&mut results.hollow_blocks, agg.hollow_blocks);
-        inc_dist(&mut results.hollow_specials, agg.hollow_specials);
+        inc_dist(&mut tr.hits, agg.hits);
+        inc_dist(&mut tr.blocks, agg.blocks);
+        inc_dist(&mut tr.specials, agg.specials);
+        inc_dist(&mut tr.hollow_hits, agg.hollow_hits);
+        inc_dist(&mut tr.hollow_blocks, agg.hollow_blocks);
+        inc_dist(&mut tr.hollow_specials, agg.hollow_specials);
         
         let tot_h = agg.hits + agg.hollow_hits;
         let tot_b = agg.blocks + agg.hollow_blocks;
         let tot_s = agg.specials + agg.hollow_specials;
         
-        inc_dist(&mut results.total_hits, tot_h);
-        inc_dist(&mut results.total_blocks, tot_b);
-        inc_dist(&mut results.total_specials, tot_s);
+        inc_dist(&mut tr.total_hits, tot_h);
+        inc_dist(&mut tr.total_blocks, tot_b);
+        inc_dist(&mut tr.total_specials, tot_s);
         
-        inc_joint(&mut results.joint_hits_specials_filled, agg.hits, agg.specials);
-        inc_joint(&mut results.joint_blocks_specials_filled, agg.blocks, agg.specials);
-        inc_joint(&mut results.joint_hits_specials_hollow, agg.hollow_hits, agg.hollow_specials);
-        inc_joint(&mut results.joint_blocks_specials_hollow, agg.hollow_blocks, agg.hollow_specials);
-        inc_joint(&mut results.joint_hits_specials_total, tot_h, tot_s);
-        inc_joint(&mut results.joint_blocks_specials_total, tot_b, tot_s);
+        inc_joint(&mut tr.joint_hits_specials_filled, agg.hits, agg.specials);
+        inc_joint(&mut tr.joint_blocks_specials_filled, agg.blocks, agg.specials);
+        inc_joint(&mut tr.joint_hits_specials_hollow, agg.hollow_hits, agg.hollow_specials);
+        inc_joint(&mut tr.joint_blocks_specials_hollow, agg.hollow_blocks, agg.hollow_specials);
+        inc_joint(&mut tr.joint_hits_specials_total, tot_h, tot_s);
+        inc_joint(&mut tr.joint_blocks_specials_total, tot_b, tot_s);
         
         results.expected.hits += agg.hits as f64;
         results.expected.blocks += agg.blocks as f64;
@@ -160,22 +188,23 @@ pub fn run_analysis_wasm(
     }
     
     let total = sim_count as f64;
-    normalize_dist(&mut results.hits, total);
-    normalize_dist(&mut results.blocks, total);
-    normalize_dist(&mut results.specials, total);
-    normalize_dist(&mut results.hollow_hits, total);
-    normalize_dist(&mut results.hollow_blocks, total);
-    normalize_dist(&mut results.hollow_specials, total);
-    normalize_dist(&mut results.total_hits, total);
-    normalize_dist(&mut results.total_blocks, total);
-    normalize_dist(&mut results.total_specials, total);
     
-    normalize_joint(&mut results.joint_hits_specials_filled, total);
-    normalize_joint(&mut results.joint_blocks_specials_filled, total);
-    normalize_joint(&mut results.joint_hits_specials_hollow, total);
-    normalize_joint(&mut results.joint_blocks_specials_hollow, total);
-    normalize_joint(&mut results.joint_hits_specials_total, total);
-    normalize_joint(&mut results.joint_blocks_specials_total, total);
+    results.hits = finalize_dist(&tr.hits, total);
+    results.blocks = finalize_dist(&tr.blocks, total);
+    results.specials = finalize_dist(&tr.specials, total);
+    results.hollow_hits = finalize_dist(&tr.hollow_hits, total);
+    results.hollow_blocks = finalize_dist(&tr.hollow_blocks, total);
+    results.hollow_specials = finalize_dist(&tr.hollow_specials, total);
+    results.total_hits = finalize_dist(&tr.total_hits, total);
+    results.total_blocks = finalize_dist(&tr.total_blocks, total);
+    results.total_specials = finalize_dist(&tr.total_specials, total);
+    
+    results.joint_hits_specials_filled = finalize_joint(&tr.joint_hits_specials_filled, total);
+    results.joint_blocks_specials_filled = finalize_joint(&tr.joint_blocks_specials_filled, total);
+    results.joint_hits_specials_hollow = finalize_joint(&tr.joint_hits_specials_hollow, total);
+    results.joint_blocks_specials_hollow = finalize_joint(&tr.joint_blocks_specials_hollow, total);
+    results.joint_hits_specials_total = finalize_joint(&tr.joint_hits_specials_total, total);
+    results.joint_blocks_specials_total = finalize_joint(&tr.joint_blocks_specials_total, total);
     
     results.expected.hits /= total;
     results.expected.blocks /= total;
@@ -234,6 +263,14 @@ pub struct CombatResults {
     pub timestamp: String,
 }
 
+#[derive(Default)]
+struct CombatTrackers {
+    wounds_attacker: DistTracker,
+    wounds_defender: DistTracker,
+    attacker_specials_dist: DistTracker,
+    defender_specials_dist: DistTracker,
+}
+
 #[wasm_bindgen]
 pub fn run_combat_wasm(
     attacker_pool_val: JsValue,
@@ -264,6 +301,8 @@ pub fn run_combat_wasm(
     let a_ctx = CompiledContext::new(&a_pool, &faces, a_rp.as_ref(), a_rd.as_ref(), a_dis, false);
     let d_ctx = CompiledContext::new(&d_pool, &faces, d_rp.as_ref(), d_rd.as_ref(), false, d_vuln);
     
+    let mut tr = CombatTrackers::default();
+    
     for _ in 0..sim_count {
         let (a_agg, _, _) = execute_compiled_roll(&a_ctx, &mut rng);
         let (d_agg, _, _) = execute_compiled_roll(&d_ctx, &mut rng);
@@ -271,10 +310,10 @@ pub fn run_combat_wasm(
         let wounds_a = if a_agg.hits > d_agg.blocks { a_agg.hits - d_agg.blocks } else { 0 };
         let wounds_d = if d_agg.hits > a_agg.blocks { d_agg.hits - a_agg.blocks } else { 0 };
         
-        inc_dist(&mut results.wounds_attacker, wounds_a);
-        inc_dist(&mut results.wounds_defender, wounds_d);
-        inc_dist(&mut results.attacker_specials_dist, a_agg.specials);
-        inc_dist(&mut results.defender_specials_dist, d_agg.specials);
+        inc_dist(&mut tr.wounds_attacker, wounds_a);
+        inc_dist(&mut tr.wounds_defender, wounds_d);
+        inc_dist(&mut tr.attacker_specials_dist, a_agg.specials);
+        inc_dist(&mut tr.defender_specials_dist, d_agg.specials);
         
         if wounds_a > wounds_d { a_wins += 1.0; }
         else if wounds_a == wounds_d { a_ties += 1.0; }
@@ -291,10 +330,11 @@ pub fn run_combat_wasm(
     }
     
     let total = sim_count as f64;
-    normalize_dist(&mut results.wounds_attacker, total);
-    normalize_dist(&mut results.wounds_defender, total);
-    normalize_dist(&mut results.attacker_specials_dist, total);
-    normalize_dist(&mut results.defender_specials_dist, total);
+    
+    results.wounds_attacker = finalize_dist(&tr.wounds_attacker, total);
+    results.wounds_defender = finalize_dist(&tr.wounds_defender, total);
+    results.attacker_specials_dist = finalize_dist(&tr.attacker_specials_dist, total);
+    results.defender_specials_dist = finalize_dist(&tr.defender_specials_dist, total);
     
     results.expected.attacker_hits /= total;
     results.expected.attacker_specials /= total;
@@ -317,4 +357,26 @@ pub fn run_combat_wasm(
     let serializer = serde_wasm_bindgen::Serializer::new().serialize_maps_as_objects(true);
     let js_res = results.serialize(&serializer)?;
     Ok(js_res)
+}
+
+#[wasm_bindgen]
+pub fn run_analysis_benchmark(
+    pool_val: JsValue,
+    faces_by_color_val: JsValue,
+    sim_count: u32,
+) -> Result<String, JsValue> {
+    let pool: Pool = serde_wasm_bindgen::from_value(pool_val)?;
+    let faces_orig: FacesByColorOriginal = serde_wasm_bindgen::from_value(faces_by_color_val)?;
+    let faces = FacesByColor::from_original(&faces_orig);
+    
+    let mut rng = Rng::new();
+    let ctx = CompiledContext::new(&pool, &faces, None, None, false, false);
+    
+    let mut total_hits = 0;
+    for _ in 0..sim_count {
+        let (agg, _, _) = execute_compiled_roll(&ctx, &mut rng);
+        total_hits += agg.hits as u32;
+    }
+    
+    Ok(format!("{} hits", total_hits))
 }
