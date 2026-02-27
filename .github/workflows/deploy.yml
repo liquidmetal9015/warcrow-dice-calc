@@ -38,6 +38,9 @@ jobs:
             npm install
           fi
           
+      - name: Build Wasm dependencies
+        run: npm run build:wasm
+          
       - name: Run tests
         run: npm run test
         
